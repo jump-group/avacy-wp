@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Test plugin WP → SaaS locale, un solo comando: `yarn test:plugin-saas` dalla radice.
+# Gli argomenti passano a Playwright: `yarn test:plugin-saas --grep "WooCommerce"` lancia una sola integrazione.
 # Accende lo stack e2e ridotto (progetto Docker dedicato), crea i dati, avvia Playground,
 # esegue i test, controlla gli host contattati e spegne tutto, anche in caso di errore.
 # Tutto locale: mai staging o produzione.
@@ -17,8 +18,13 @@ export COMPOSE_PROJECT="avacy-plugin-saas"
 export SAAS_WP_PORT="${SAAS_WP_PORT:-9431}"
 SERVICES=(traefik-e2e mysql-e2e api-e2e)
 IMAGES=(traefik:v2.11 mariadb:10.11 php_service:8.5)
-CF7_VERSION="6.2.5"
-CF7_SHA256="0573098bdfed5bdfbd9f2d04185e4c52bf8dd27776e145699ab8f63cbb62927f"
+# plugin dei form a versione fissa: slug, versione, sha256 dello zip di downloads.wordpress.org
+PLUGINS=(
+  "contact-form-7 6.2.5 0573098bdfed5bdfbd9f2d04185e4c52bf8dd27776e145699ab8f63cbb62927f"
+  "woocommerce 11.3.1 1502600c738840f7f9ebfa2f11e1aaff087221a5fc5a2006c51be2d874ae2a09"
+  "html-forms 1.7.2 7499cd2406993cbe7f91708c3c96519f95aab4de86172f533e4772f3f1d4dfb2"
+  "wpforms-lite 2.0.5.1 bb43f472001d629f88760bd40237a02c8f70fb0550d2e82ce1d3c666c3d5fec2"
+)
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/avacy-saas-local"
 LOCAL_RE='^(localhost|(::ffff:)?127\.0\.0\.1|::1|\[::1\]|host\.docker\.internal|apiavacy\.test|avacy\.test|([a-z0-9-]+\.)+avacy\.test)$'
 
@@ -111,19 +117,20 @@ case "$MODE" in
 esac
 echo "API del SaaS: $SAAS_LOCAL_API (modo $MODE)"
 
-# Contact Form 7 a versione fissa, scaricato una volta sola (dal runner, non da WordPress) e verificato
-CF7_ZIP="$CACHE_DIR/contact-form-7.$CF7_VERSION.zip"
-if [ ! -f "$CF7_ZIP" ]; then
-  echo "primo giro: scarico Contact Form 7 $CF7_VERSION da downloads.wordpress.org"
-  mkdir -p "$CACHE_DIR"
-  curl -fsSL -o "$CF7_ZIP.part" "https://downloads.wordpress.org/plugin/contact-form-7.$CF7_VERSION.zip"
-  mv "$CF7_ZIP.part" "$CF7_ZIP"
-fi
-[ "$(shasum -a 256 "$CF7_ZIP" | cut -d' ' -f1)" = "$CF7_SHA256" ] || die "Lo zip di Contact Form 7 in $CACHE_DIR non corrisponde all'hash atteso: cancellalo e rilancia."
-
 RUN_DIR="$(mktemp -d)"
-mkdir -p "$RUN_DIR/cache"
-cp "$CF7_ZIP" "$RUN_DIR/cache/contact-form-7.zip"
+mkdir -p "$RUN_DIR/cache" "$CACHE_DIR"
+# plugin dei form scaricati una volta sola (dal runner, non da WordPress) e verificati con l'hash
+for entry in "${PLUGINS[@]}"; do
+  read -r slug version sha <<<"$entry"
+  zip="$CACHE_DIR/$slug.$version.zip"
+  if [ ! -f "$zip" ]; then
+    echo "primo giro: scarico $slug $version da downloads.wordpress.org"
+    curl -fsSL -o "$zip.part" "https://downloads.wordpress.org/plugin/$slug.$version.zip"
+    mv "$zip.part" "$zip"
+  fi
+  [ "$(shasum -a 256 "$zip" | cut -d' ' -f1)" = "$sha" ] || die "Lo zip di $slug in $CACHE_DIR non corrisponde all'hash atteso: cancellalo e rilancia."
+  cp "$zip" "$RUN_DIR/cache/$slug.zip"
+done
 # Playground ascolta su tutte le interfacce: password admin casuale a ogni giro, solo nella copia temporanea.
 # Assegnazione separata da export: un errore di openssl non passa inosservato.
 SAAS_WP_ADMIN_PASSWORD="$(openssl rand -hex 16 || true)"
@@ -214,7 +221,7 @@ done
 # --- 5. test ---------------------------------------------------------------------------
 say "Test"
 set +e
-(cd "$PLUGIN_DIR" && "$ROOT/node_modules/.bin/playwright" test --config=playwright.saas-local.config.ts)
+(cd "$PLUGIN_DIR" && "$ROOT/node_modules/.bin/playwright" test --config=playwright.saas-local.config.ts "$@")
 TESTS=$?
 set -e
 

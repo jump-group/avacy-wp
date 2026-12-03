@@ -17,6 +17,7 @@ class Uninstall
         PreemptiveBlock::OPTION_LAST_SUCCESS,
         BannerVersionGate::OPTION_VERSION,
         Hosts::OPTION_CDN,
+        Integrations\WooCommerceCheckoutForm::SINCE_OPTION,
         // credenziali, Access Key compresa
         'avacy_tenant',
         'avacy_webspace_key',
@@ -30,5 +31,14 @@ class Uninstall
         }
         delete_transient(PreemptiveBlock::LOCK_KEY);
         PreemptiveBlock::clearScheduledRefresh();
+        // i nuovi tentativi del checkout stanno in Action Scheduler (WooCommerce): senza plugin finirebbero «falliti»
+        if (function_exists('as_unschedule_all_actions')) {
+            try {
+                as_unschedule_all_actions(Integrations\WooCommerceCheckoutForm::RETRY_HOOK);
+                as_unschedule_all_actions(Integrations\WooCommerceCheckoutForm::FALLBACK_HOOK);
+            } catch (\Throwable $e) {
+                // la disinstallazione prosegue
+            }
+        }
     }
 }

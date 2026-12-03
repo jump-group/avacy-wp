@@ -15,6 +15,10 @@ class FormSubmission
     private $source;
     private $consentFeatures;
     private $proof;
+    // null: il campo non parte (integrazione non ancora aggiornata)
+    private $featuresShown = null;
+    // null: il campo non parte e il SaaS ne crea uno (integrazioni che non riprovano l'invio)
+    private $uuid = null;
 
     public function __construct(
         $ipAddress,
@@ -37,13 +41,27 @@ class FormSubmission
         $this->proof = $proof;
     }
 
+    // Le voci mostrate, da ConsentFeatures::shown(). Metodo e non parametro: il costruttore resta a 8 parametri.
+    public function setFeaturesShown(array $featuresShown): self
+    {
+        $this->featuresShown = array_values($featuresShown);
+        return $this;
+    }
+
+    // Identificativo stabile dell'invio: un nuovo tentativo lo riusa, cosi' l'archivio puo' riconoscere il doppione.
+    public function setUuid(string $uuid): self
+    {
+        $this->uuid = $uuid;
+        return $this;
+    }
+
     public function getPayload(): array
     {
         // Nessuna caratteristica accettata: consenso respinto, con la lista vuota.
         // Un array vuoto non passa nel corpo form-encoded: il SaaS legge '[]' come lista vuota.
         $rejected = empty($this->consentFeatures);
 
-        return [
+        $payload = [
             'ip_address' => $this->ipAddress,
             'consent_type' => $this->consentType,
             'optin' => $rejected ? 'rejected' : $this->optin,
@@ -53,6 +71,14 @@ class FormSubmission
             'consent_features' => $rejected ? '[]' : $this->consentFeatures,
             'html_form' => $this->proof,
         ];
+        // Anche vuoto: come consent_features, '[]' perche' un array vuoto sparirebbe dal corpo.
+        if ($this->featuresShown !== null) {
+            $payload['features_shown'] = empty($this->featuresShown) ? '[]' : $this->featuresShown;
+        }
+        if ($this->uuid !== null) {
+            $payload['uuid'] = $this->uuid;
+        }
+        return $payload;
     }
 
     private function sanitizeFields($fields): array

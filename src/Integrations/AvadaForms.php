@@ -62,7 +62,7 @@ class AvadaForms implements FormInterface {
         }
 
         $consentData = wp_json_encode($selectedFields);
-        $consentFeatures = ConsentFeatures::accepted('Avada Forms', $id, self::tickedBoxes($submitted));
+        $features = ConsentFeatures::shown('Avada Forms', $id, self::tickedBoxes($submitted), self::visibleBoxes($id, $hidden));
 
         $sub = new FormSubmission(
             $ipAddress,
@@ -71,9 +71,10 @@ class AvadaForms implements FormInterface {
             $consentData,
             $identifier,
             'plugin',
-            $consentFeatures,
+            $features['accepted'],
             self::getHTMLForm($id)
         );
+        $sub->setFeaturesShown($features['shown']);
 
         return $sub;
     }
@@ -202,6 +203,18 @@ class AvadaForms implements FormInterface {
         }
 
         return $boxes;
+    }
+
+    // Le caselle del form salvato, meno quelle nascoste dalla logica condizionale: quelle non sono state chieste.
+    private static function visibleBoxes($id, array $hidden) : array {
+        $post = get_post($id);
+        $visible = [];
+        foreach ($post ? self::readCheckboxes($post->post_content) : [] as $box) {
+            if (!in_array($box['name'], $hidden, true)) {
+                $visible[] = ConsentFeatures::slug($box['name']);
+            }
+        }
+        return $visible;
     }
 
     // Gli slug dei campi inviati con un valore: le caselle spuntate (i nascosti dalla logica sono gia' fuori).

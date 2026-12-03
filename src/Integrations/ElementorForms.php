@@ -40,7 +40,8 @@ class ElementorForms implements FormInterface {
         $proof = sanitize_text_field($contact_form['source']);
         $consentData = wp_json_encode($selectedFields);
 
-        $consentFeatures = ConsentFeatures::accepted('Elementor Forms', $form_id, $contact_form['avacy_ticked'] ?? []);
+        $features = ConsentFeatures::shown('Elementor Forms', $form_id, $contact_form['avacy_ticked'] ?? [], $contact_form['avacy_visible'] ?? []);
+        $consentFeatures = $features['accepted'];
 
         $sub = new FormSubmission(
             $ipAddress,
@@ -52,6 +53,7 @@ class ElementorForms implements FormInterface {
             $consentFeatures,
             $proof
         );
+        $sub->setFeaturesShown($features['shown']);
 
         return $sub;
     }
@@ -64,10 +66,15 @@ class ElementorForms implements FormInterface {
             $formData[(string) $id] = sanitize_text_field($field['value'] ?? '');
         }
 
-        // le caselle spuntate, lette per id del campo
+        // le caselle nel record (visibili, anche se vuote) e quelle spuntate, lette per id del campo
+        $formData['avacy_visible'] = [];
         $formData['avacy_ticked'] = [];
         foreach($record->get('fields') as $id => $field) {
-            if(in_array($field['type'] ?? '', self::CHECKBOX_TYPES, true) && ConsentFeatures::isTicked($field['value'] ?? '')) {
+            if(!in_array($field['type'] ?? '', self::CHECKBOX_TYPES, true)) {
+                continue;
+            }
+            $formData['avacy_visible'][] = ConsentFeatures::slug((string) $id);
+            if(ConsentFeatures::isTicked($field['value'] ?? '')) {
                 $formData['avacy_ticked'][] = ConsentFeatures::slug((string) $id);
             }
         }

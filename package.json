@@ -10,7 +10,8 @@
     "clean": "wp-env clean all",
     "destroy": "wp-env destroy",
     "playground": "bash ./scripts/playground.sh",
-    "test": "npx -y playwright test"
+    "test": "npx -y playwright test",
+    "test:unit": "php tests/unit/shown.test.php && php tests/unit/woo.test.php"
   },
   "author": "Jump Group",
   "license": "GPL-2.0-or-later",

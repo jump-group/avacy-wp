@@ -2,10 +2,10 @@
 # This file is distributed under the GPL v2 or later license.
 msgid ""
 msgstr ""
-"Project-Id-Version: Avacy 1.5.2\n"
+"Project-Id-Version: Avacy 1.6.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/avacy\n"
-"POT-Creation-Date: 2026-11-17T15:30:17+00:00\n"
-"PO-Revision-Date: 2026-11-17 16:30+0100\n"
+"POT-Creation-Date: 2026-12-01T14:35:27+00:00\n"
+"PO-Revision-Date: 2026-11-30 17:10+0100\n"
 "Last-Translator: \n"
 "Language-Team: Italiano\n"
 "Language: it\n"
@@ -96,7 +96,7 @@ msgid "Form \"%s\" was not saved: choose the user identifier field."
 msgstr ""
 "Il form «%s» non è stato salvato. Scegli il campo di identificazione utente."
 
-#: src/AddAdminInterface.php:676 src/views/avacy-dashboard.php:290
+#: src/AddAdminInterface.php:676 src/views/avacy-dashboard.php:296
 msgid "User identification field"
 msgstr "Campo di identificazione utente"
 
@@ -140,7 +140,7 @@ msgstr "Termini e condizioni"
 msgid "The linked field is no longer in the form. Choose another one."
 msgstr "Il campo collegato non è più nel form. Scegline un altro."
 
-#: src/ConsentFeatures.php:172
+#: src/ConsentFeatures.php:200
 msgid ""
 "This checkbox is not set as required in the form. Make it required in the "
 "form builder."
@@ -148,7 +148,7 @@ msgstr ""
 "Questa casella non è obbligatoria nel form. Rendila obbligatoria nel form "
 "builder."
 
-#: src/ConsentFeatures.php:174
+#: src/ConsentFeatures.php:202
 msgid ""
 "Required checkbox: this consent must be optional. Make it optional in the "
 "form builder."
@@ -156,19 +156,53 @@ msgstr ""
 "Casella obbligatoria: questo consenso deve essere facoltativo. Rendila "
 "facoltativa nel form builder."
 
-#: src/ConsentFeatures.php:195
+#: src/ConsentFeatures.php:223
 msgid "The tracking pixel needs its own checkbox."
 msgstr "Il pixel di tracciamento richiede una casella dedicata."
 
-#: src/views/avacy-dashboard.php:28
+#. translators: %d: HTTP status code returned by the Avacy consent archive.
+#: src/Integrations/WooCommerceCheckoutForm.php:611
+#, php-format
+msgid "Avacy: consent not recorded (code %d)."
+msgstr "Avacy: consenso non registrato (codice %d)."
+
+#: src/Integrations/WooCommerceCheckoutForm.php:612
+msgid "Avacy: consent not recorded (archive not reachable)."
+msgstr "Avacy: consenso non registrato (archivio non raggiungibile)."
+
+#: src/Integrations/WooCommerceCheckoutForm.php:982
+msgid ""
+"The checkout page uses the Checkout block: the plugin records a fallback "
+"consent from the order confirmation page. It records privacy and cookie "
+"policy only if they are set as acknowledged. Consents linked to a checkbox "
+"are not recorded. For a more accurate proof of consent, send it with the "
+"Avacy API."
+msgstr ""
+"La pagina di checkout usa il blocco Checkout: il plugin registra un "
+"consenso di riserva dalla pagina di conferma dell'ordine. Registra privacy "
+"e cookie solo se sono impostate come presa visione. Le voci collegate a una "
+"casella non vengono registrate. Per una prova di consenso più precisa, "
+"invia il consenso con l'API di Avacy."
+
+#. translators: %s: names of the checkboxes.
+#: src/Integrations/WooCommerceCheckoutForm.php:995
+#, php-format
+msgid ""
+"Pre-ticked checkboxes are recorded as accepted: %s. Leave consent checkboxes "
+"unticked."
+msgstr ""
+"Le caselle spuntate in partenza vengono registrate come accettate: %s. "
+"Lascia le caselle di consenso non spuntate."
+
+#: src/views/avacy-dashboard.php:29
 msgid "Connect to Avacy"
 msgstr "Connettiti ad Avacy"
 
-#: src/views/avacy-dashboard.php:31
+#: src/views/avacy-dashboard.php:32
 msgid "Warning!"
 msgstr "Attenzione!"
 
-#: src/views/avacy-dashboard.php:32
+#: src/views/avacy-dashboard.php:33
 #, php-format
 msgid ""
 "To use the plugin, you need to have an Avacy account. If you are not "
@@ -177,19 +211,19 @@ msgstr ""
 "Per usare il plugin devi avere un account Avacy. Se non sei ancora "
 "registrato, puoi farlo <a href=%s target=\"_blank\">qui</a>."
 
-#: src/views/avacy-dashboard.php:36
+#: src/views/avacy-dashboard.php:37
 msgid "Connected to Avacy"
 msgstr "Connesso ad Avacy"
 
-#: src/views/avacy-dashboard.php:77
+#: src/views/avacy-dashboard.php:78
 msgid "Enter the name of your team"
 msgstr "Inserisci il nome del tuo team"
 
-#: src/views/avacy-dashboard.php:79 src/views/avacy-dashboard.php:97
+#: src/views/avacy-dashboard.php:80 src/views/avacy-dashboard.php:98
 msgid "Avacy Team Name"
 msgstr "Nome del team Avacy"
 
-#: src/views/avacy-dashboard.php:81
+#: src/views/avacy-dashboard.php:82
 msgid ""
 "Enter the name of the team to which the webspace belongs. You can find it at "
 "the top right of every page on Avacy."
@@ -197,15 +231,15 @@ msgstr ""
 "Inserisci il nome del team a cui appartiene lo spazio web. Lo trovi in alto "
 "a destra in ogni pagina di Avacy."
 
-#: src/views/avacy-dashboard.php:85
+#: src/views/avacy-dashboard.php:86
 msgid "Enter the specific key of your webspace"
 msgstr "Inserisci la Webspace Key del tuo spazio web"
 
-#: src/views/avacy-dashboard.php:87 src/views/avacy-dashboard.php:98
+#: src/views/avacy-dashboard.php:88 src/views/avacy-dashboard.php:99
 msgid "Webspace Key"
 msgstr "Webspace Key"
 
-#: src/views/avacy-dashboard.php:89
+#: src/views/avacy-dashboard.php:90
 msgid ""
 "Enter the webspace key that you find at the end of the webspace "
 "configuration or in the webspace settings under \"Avacy integration on your "
@@ -215,28 +249,28 @@ msgstr ""
 "spazio web o nelle sue impostazioni, in «Integrazione di Avacy sul tuo "
 "spazio web»."
 
-#: src/views/avacy-dashboard.php:101
+#: src/views/avacy-dashboard.php:102
 msgid "Edit"
 msgstr "Modifica"
 
-#: src/views/avacy-dashboard.php:112
+#: src/views/avacy-dashboard.php:113
 msgid "Cookie banner"
 msgstr "Cookie banner"
 
-#: src/views/avacy-dashboard.php:113
+#: src/views/avacy-dashboard.php:114
 msgid "Preemptive Block"
 msgstr "Blocco preventivo"
 
 #. translators: %s: link to the Consent Archive tab.
-#: src/views/avacy-dashboard.php:114 src/views/avacy-dashboard.php:376
+#: src/views/avacy-dashboard.php:115 src/views/avacy-dashboard.php:382
 msgid "Consent Archive"
 msgstr "Archivio consensi"
 
-#: src/views/avacy-dashboard.php:120
+#: src/views/avacy-dashboard.php:121
 msgid "Show the cookie banner on the website"
 msgstr "Mostra il cookie banner sul sito web"
 
-#: src/views/avacy-dashboard.php:132
+#: src/views/avacy-dashboard.php:133
 #, php-format
 msgid ""
 "To modify the appearance of the cookie banner <a href=%s "
@@ -245,15 +279,15 @@ msgstr ""
 "Per modificare l'aspetto del cookie banner <a href=%s "
 "target=\"_blank\">clicca qui</a>."
 
-#: src/views/avacy-dashboard.php:142
+#: src/views/avacy-dashboard.php:143
 msgid "Current banner version:"
 msgstr "Versione attuale del banner:"
 
-#: src/views/avacy-dashboard.php:151
+#: src/views/avacy-dashboard.php:152
 msgid "Preemptively block all scripts."
 msgstr "Blocca preventivamente tutti gli script."
 
-#: src/views/avacy-dashboard.php:156
+#: src/views/avacy-dashboard.php:157
 msgid ""
 "The cookie banner is turned off. Blocked scripts only run if the cookie "
 "banner is installed another way, for example with Google Tag Manager. If you "
@@ -265,32 +299,32 @@ msgstr ""
 "preventivo."
 
 #. translators: %s: human-readable time difference, e.g. "2 hours".
-#: src/views/avacy-dashboard.php:194
+#: src/views/avacy-dashboard.php:195
 #, php-format
 msgid "Updated %s ago"
 msgstr "Aggiornato %s fa"
 
-#: src/views/avacy-dashboard.php:197
+#: src/views/avacy-dashboard.php:198
 msgid "Not updated yet"
 msgstr "Non ancora aggiornato"
 
-#: src/views/avacy-dashboard.php:204
+#: src/views/avacy-dashboard.php:205
 msgid "No vendors to block."
 msgstr "Nessun fornitore da bloccare."
 
-#: src/views/avacy-dashboard.php:205
+#: src/views/avacy-dashboard.php:206
 msgid "Check your vendors on Avacy"
 msgstr "Controlla i tuoi fornitori su Avacy"
 
-#: src/views/avacy-dashboard.php:209
+#: src/views/avacy-dashboard.php:210
 msgid "Refresh the vendor list"
 msgstr "Aggiorna l'elenco dei fornitori"
 
-#: src/views/avacy-dashboard.php:213
+#: src/views/avacy-dashboard.php:214
 msgid "The last update failed. Please try again later."
 msgstr "L'ultimo aggiornamento non è riuscito. Riprova più tardi."
 
-#: src/views/avacy-dashboard.php:224
+#: src/views/avacy-dashboard.php:225
 msgid ""
 "Set how Avacy records the data collected from your webspace in the consent "
 "archive."
@@ -298,7 +332,7 @@ msgstr ""
 "Imposta come Avacy registra nell'archivio dei consensi i dati raccolti dal "
 "tuo spazio web."
 
-#: src/views/avacy-dashboard.php:238
+#: src/views/avacy-dashboard.php:239
 #, php-format
 msgid ""
 "In the <a href=%s target=\"_blank\">consent archive section</a>, create a "
@@ -309,15 +343,15 @@ msgstr ""
 "una nuova Access Key per collegare il servizio a WordPress, poi inseriscila "
 "nel campo qui sotto."
 
-#: src/views/avacy-dashboard.php:245
+#: src/views/avacy-dashboard.php:246
 msgid "Consent Archive Access Key"
 msgstr "Access Key dell'archivio consensi"
 
-#: src/views/avacy-dashboard.php:247
+#: src/views/avacy-dashboard.php:248
 msgid "Enter the Access Key"
 msgstr "Inserisci l'Access Key"
 
-#: src/views/avacy-dashboard.php:249
+#: src/views/avacy-dashboard.php:250
 msgid ""
 "Create the Access Key in Avacy: open the webspace settings, then \"Avacy "
 "integration on your webspace\", tab \"Access Key\". Only the last key you "
@@ -327,42 +361,42 @@ msgstr ""
 "«Integrazione di Avacy sul tuo spazio web», scheda «Access Key». Vale solo "
 "l'ultima chiave creata."
 
-#: src/views/avacy-dashboard.php:282
+#: src/views/avacy-dashboard.php:288
 msgid "Send to Consent Archive"
 msgstr "Invia all'archivio consensi"
 
-#: src/views/avacy-dashboard.php:297
+#: src/views/avacy-dashboard.php:303
 msgid ""
 "The saved identifier field is no longer in the form. Choose another one."
 msgstr ""
 "Il campo di identificazione salvato non è più nel form. Scegline un altro."
 
-#: src/views/avacy-dashboard.php:301
+#: src/views/avacy-dashboard.php:307
 msgid "Select which data to save on Avacy"
 msgstr "Seleziona quali dati salvare su Avacy"
 
-#: src/views/avacy-dashboard.php:317
+#: src/views/avacy-dashboard.php:323
 msgid "Consent features"
 msgstr "Caratteristiche del consenso"
 
-#: src/views/avacy-dashboard.php:337
+#: src/views/avacy-dashboard.php:343
 msgid "Acknowledged"
 msgstr "Presa visione"
 
-#: src/views/avacy-dashboard.php:337
+#: src/views/avacy-dashboard.php:343
 msgid "No field"
 msgstr "Nessun campo"
 
-#: src/views/avacy-dashboard.php:367
+#: src/views/avacy-dashboard.php:373
 msgid "Connect"
 msgstr "Connetti"
 
-#: src/views/avacy-dashboard.php:369
+#: src/views/avacy-dashboard.php:375
 msgid "Save changes"
 msgstr "Salva modifiche"
 
 #. translators: %s: link to the Consent Archive tab.
-#: src/views/avacy-dashboard.php:376
+#: src/views/avacy-dashboard.php:382
 #, php-format
 msgid ""
 "To save, complete the highlighted forms in the %s tab: choose the user "

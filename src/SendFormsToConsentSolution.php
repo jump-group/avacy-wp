@@ -47,11 +47,24 @@ class SendFormsToConsentSolution
     return get_option(self::enabledOptionName($type, $id)) === 'on';
   }
 
-  public static function send(FormSubmission $form)
+  // Esito di send(): senza chiave, tenant o spazio web non parte nulla.
+  public const NOT_CONFIGURED = 'not_configured';
+
+  /**
+   * Invia il consenso. Restituisce la risposta di wp_remote_request (array o WP_Error),
+   * oppure NOT_CONFIGURED. Le integrazioni che non leggono l'esito restano come prima.
+   * @param int|null $timeout secondi; null: quello predefinito di WordPress
+   */
+  public static function send(FormSubmission $form, ?int $timeout = null)
+  {
+    return self::sendPayload($form->getPayload(), $timeout);
+  }
+
+  // Il corpo gia' pronto: serve ai nuovi tentativi, che rimandano quello salvato al primo invio.
+  public static function sendPayload(array $payload, ?int $timeout = null)
   {
     $api_base_url = Hosts::api();
 
-    $payload = $form->getPayload();
     $apiToken = get_option('avacy_api_token');
     $tenant = get_option('avacy_tenant');
     if( empty($tenant) && strpos(get_option('avacy_webspace_key'), '|') !== false ) {
@@ -67,7 +80,7 @@ class SendFormsToConsentSolution
 
     // Validate the API token, tenant, and webspace ID
     if (empty($apiToken) || empty($tenant) || empty($webspaceId)) {
-      return; // or handle the validation error
+      return self::NOT_CONFIGURED;
     }
 
     // Headers for the request
@@ -87,11 +100,10 @@ class SendFormsToConsentSolution
       'headers'     => $headers,
       'body'        => $payload,
     );
+    if ($timeout !== null) {
+      $args['timeout'] = $timeout;
+    }
 
-    // Sanitize and escape the payload
-    // $args['body'] = wp_kses_post($args['body']);
-
-    // Make the POST request using wp_remote_request()
-    wp_remote_request($url, $args);
+    return wp_remote_request($url, $args);
   }
 }

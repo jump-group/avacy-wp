@@ -286,7 +286,8 @@ async function submitWith(page: Page, request: APIRequestContext, b: Builder, ti
 
 // Il payload com'e' oggi nel plugin 1.5.0 (prima della #910), campo per campo.
 const LEGACY_FEATURES = ['privacy_policy', 'cookie_policy'];
-const PAYLOAD_KEYS = ['ip_address', 'consent_type', 'optin', 'consent_data', 'identifier', 'source', 'consent_features', 'html_form'];
+// in fondo le voci mostrate, che i form mandano sempre (anche vuote)
+const PAYLOAD_KEYS = ['ip_address', 'consent_type', 'optin', 'consent_data', 'identifier', 'source', 'consent_features', 'html_form', 'features_shown'];
 
 for (const b of builders) {
   test.describe(`Caratteristiche di consenso — ${b.name}`, () => {
@@ -301,6 +302,7 @@ for (const b of builders) {
         expect(body.optin).toBe('accepted');
         expect(body.source).toBe('plugin');
         expect(body.consent_features).toEqual(LEGACY_FEATURES);
+        expect(body.features_shown).toEqual(LEGACY_FEATURES);
         expect(body.ip_address).toBeTruthy();
         // senza campo identificativo configurato: null (WPForms inviava una stringa vuota), e nessun avviso PHP
         expect(body.identifier).toBeNull();
@@ -323,11 +325,14 @@ for (const b of builders) {
       expect(on).toHaveLength(1);
       expect(on[0].body.optin).toBe('accepted');
       expect(on[0].body.consent_features).toEqual(['privacy_policy', 'cookie_policy', 'newsletter']);
+      expect(on[0].body.features_shown).toEqual(['privacy_policy', 'cookie_policy', 'newsletter']);
 
       const off = await submitWith(page, request, b, false, { newsletter: 'box' });
       expect(off).toHaveLength(1);
       expect(off[0].body.optin).toBe('accepted');
       expect(off[0].body.consent_features).toEqual(LEGACY_FEATURES);
+      // la casella c'era: newsletter mostrata, non accettata
+      expect(off[0].body.features_shown).toEqual(['privacy_policy', 'cookie_policy', 'newsletter']);
     });
 
     test('privacy sulla casella, cookie in presa visione: spuntata partono tutte e due, non spuntata solo cookie_policy', async ({ page, request }) => {
@@ -337,6 +342,7 @@ for (const b of builders) {
       const off = await submitWith(page, request, b, false, { privacy_policy: 'box' });
       expect(off).toHaveLength(1);
       expect(off[0].body.consent_features).toEqual(['cookie_policy']);
+      expect(off[0].body.features_shown).toEqual(LEGACY_FEATURES);
     });
 
     test('una casella per privacy e cookie: spuntata partono tutte e due', async ({ page, request }) => {
@@ -350,6 +356,7 @@ for (const b of builders) {
       expect(on[0].body.consent_features).toEqual(['privacy_policy', 'cookie_policy', 'newsletter', 'marketing', 'profiling', 'tracking_pixel', 'terms_and_conditions']);
       const off = await submitWith(page, request, b, false, { privacy_policy: 'box', profiling: 'box', newsletter: 'box', marketing: 'box', tracking_pixel: 'box', terms_and_conditions: 'box' });
       expect(off[0].body.consent_features).toEqual(['cookie_policy']);
+      expect(off[0].body.features_shown).toEqual(['privacy_policy', 'cookie_policy', 'newsletter', 'marketing', 'profiling', 'tracking_pixel', 'terms_and_conditions']);
     });
 
     // Nessuna caratteristica accettata: il consenso parte respinto, con la lista vuota ('[]': il corpo form-encoded non porta un array vuoto).
@@ -358,6 +365,7 @@ for (const b of builders) {
       expect(log).toHaveLength(1);
       expect(log[0].body.optin).toBe('rejected');
       expect(log[0].body.consent_features).toBe('[]');
+      expect(log[0].body.features_shown).toEqual(LEGACY_FEATURES);
       expect(Object.keys(log[0].body)).toEqual(PAYLOAD_KEYS);
     });
   });

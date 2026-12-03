@@ -141,3 +141,62 @@ export function tinker(code: string): string {
     'php', '-d', 'display_errors=Off', '-d', 'log_errors=Off', 'artisan', 'tinker', `--execute=${code}`], { encoding: 'utf8' });
   return out.trim().split('\n').pop() ?? '';
 }
+
+// --- integrazioni oltre a CF7 (spec saas-integrations) ---------------------------------
+
+export const controlPost = (request: APIRequestContext, path: string, data: unknown) =>
+  request.post(`/avacy-saas-local/${path}`, { headers: { 'X-Avacy-Saas-Local': env('SAAS_CONTROL_SECRET') }, data });
+
+export async function controlOk(request: APIRequestContext, path: string, data: unknown) {
+  const res = await controlPost(request, path, data);
+  expect(res.ok(), `${path} HTTP ${res.status()}: ${await res.text()}`).toBeTruthy();
+}
+
+export type FormSetup = { type: string; id: string | number; ident: string; fields: string[]; features?: Record<string, string>; enabled?: boolean };
+
+// il form come dopo un salvataggio della dashboard; le caratteristiche non indicate tornano al valore predefinito
+export const setupForm = (request: APIRequestContext, cfg: FormSetup) =>
+  controlOk(request, 'configure', { ...cfg, id: String(cfg.id), features: cfg.features ?? {} });
+
+// il corpo form-encoded (notazione PHP a parentesi) ricostruito: liste e oggetti annidati
+export function decodeBody(encoded: string): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [key, value] of new URLSearchParams(encoded)) {
+    const path = key.replace(/\]/g, '').split('[');
+    let node = out;
+    path.forEach((part, i) => {
+      if (i === path.length - 1) node[part] = value;
+      else node = node[part] ??= /^\d+$/.test(path[i + 1]) ? [] : {};
+    });
+  }
+  return out;
+}
+
+export type Sent = { statuses: string[]; bodies: { keys: string[]; body: Record<string, any> }[] };
+
+// esegue l'azione e raccoglie i POST ai consensi partiti nel frattempo; aspetta finché ne arrivano `expected`
+export async function sending(action: () => Promise<unknown>, expected = 1): Promise<Sent> {
+  const before = { responses: lines('responses.log').length, bodies: lines('bodies.log').length };
+  await action();
+  const read = (): Sent => ({
+    statuses: lines('responses.log').slice(before.responses).map((l) => l.split('\t'))
+      .filter((c) => c[1] === 'POST' && c[2].includes('/consents')).map((c) => c[3]),
+    bodies: lines('bodies.log').slice(before.bodies).map((l) => JSON.parse(l.split('\t')[1]))
+      .map((b: { keys: string[]; encoded: string }) => ({ keys: b.keys, body: decodeBody(b.encoded) })),
+  });
+  if (expected > 0) await expect.poll(() => read().statuses.length, { timeout: 30_000 }).toBeGreaterThanOrEqual(expected);
+  return read();
+}
+
+// tutte le righe dell'archivio con questo identificativo (filtro del SaaS, poi uguaglianza esatta)
+export async function consentsOf(identifier: string): Promise<Record<string, any>[]> {
+  const api = await pwRequest.newContext({ extraHTTPHeaders: { ...HOST_HEADER, Accept: 'application/json', Authorization: `Bearer ${env('SAAS_USER_TOKEN')}` } });
+  const url = assertLocalUrl(`${LOCAL_API}/${env('SAAS_TENANT')}/v4/webspaces/${env('SAAS_WEBSPACE_ID')}/consents/?type=form&limit=100&page=1&identifier=${encodeURIComponent(identifier)}`, 'archivio');
+  try {
+    const res = await api.get(url);
+    expect(res.ok(), `lettura archivio HTTP ${res.status()}`).toBeTruthy();
+    return ((await res.json()).data ?? []).filter((c: { identifier?: string }) => c.identifier === identifier);
+  } finally {
+    await api.dispose();
+  }
+}

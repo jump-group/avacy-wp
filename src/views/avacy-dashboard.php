@@ -8,6 +8,7 @@
     use Jumpgroup\Avacy\BannerVersionGate;
     use Jumpgroup\Avacy\ConsentFeatures;
     use Jumpgroup\Avacy\Hosts;
+    use Jumpgroup\Avacy\Integrations\WooCommerceCheckoutForm;
 
     $api_base_url = Hosts::api();
     // esacape the base api url
@@ -275,6 +276,11 @@
                                         <td class="AvacyForms__Form">
                                             <span class="AvacyForms__Title"><?php echo esc_html($form->getName()); ?></span>
                                             <span class="AvacyForms__Meta"><?php echo esc_html($form->getTypeLabel()); ?> · ID <?php echo esc_html($id); ?></span>
+                                            <?php if ($form->getTypeLabel() === 'WooCommerce Checkout Form') : ?>
+                                                <?php foreach (WooCommerceCheckoutForm::panelNotices() as $wooNotice) : ?>
+                                                    <div class="AvacyFeatureWarning AvacyFeatureWarning--Woo"><?php echo esc_html($wooNotice) ?></div>
+                                                <?php endforeach; ?>
+                                            <?php endif; ?>
                                         </td>
                                         <td class="AvacyForms__Save">
                                             <sl-switch name="<?php echo esc_attr($enabledOption) ?>" <?php echo esc_attr($enabled) ?> size="medium">
