@@ -103,8 +103,8 @@ test.describe('Consensi dei form Avada', () => {
     expect(log).toHaveLength(1);
     const body = log[0].body;
     // retrocompatibilità: senza scelte salvate il payload è quello di sempre
-    expect(Object.keys(body)).toEqual(['ip_address', 'consent_type', 'optin', 'consent_data', 'identifier', 'source', 'consent_features', 'html_form']);
-    expect(body).toMatchObject({ consent_type: 'form', optin: 'accepted', source: 'plugin', consent_features: ['privacy_policy', 'cookie_policy'] });
+    expect(Object.keys(body)).toEqual(['ip_address', 'consent_type', 'optin', 'consent_data', 'identifier', 'source', 'consent_features', 'html_form', 'features_shown']);
+    expect(body).toMatchObject({ consent_type: 'form', optin: 'accepted', source: 'plugin', consent_features: ['privacy_policy', 'cookie_policy'], features_shown: ['privacy_policy', 'cookie_policy'] });
     expect(body.identifier).toBe('mario@example.com');
     expect(body.consent_data).toEqual(
       expect.arrayContaining([
@@ -154,7 +154,9 @@ test.describe('Consensi dei form Avada', () => {
     test('privacy sul consenso, cookie in presa visione: non spuntato resta solo cookie_policy', async ({ request }) => {
       await call(request, '/avacy-test-api/set', choose('privacy_policy', 'field:privacy'));
       await submit(request, { your_name: 'Mario', your_email: 'mario@example.com' });
-      expect((await consentLog(request))[0].body.consent_features).toEqual(['cookie_policy']);
+      const body = (await consentLog(request))[0].body;
+      expect(body.consent_features).toEqual(['cookie_policy']);
+      expect(body.features_shown).toEqual(['privacy_policy', 'cookie_policy']);
     });
 
     test('newsletter sul consenso: spuntato parte, non spuntato no', async ({ request }) => {
@@ -167,12 +169,17 @@ test.describe('Consensi dei form Avada', () => {
       expect(log[0].body.consent_features).toEqual(['privacy_policy', 'cookie_policy', 'newsletter']);
       expect(log[1].body.consent_features).toEqual(['privacy_policy', 'cookie_policy']);
       expect(log[1].body.optin).toBe('accepted');
+      // il consenso c'era: newsletter mostrata, non accettata
+      expect(log[1].body.features_shown).toEqual(['privacy_policy', 'cookie_policy', 'newsletter']);
     });
 
     test('consenso nascosto dalla logica condizionale: non conta come spuntato', async ({ request }) => {
       await call(request, '/avacy-test-api/set', choose('marketing', 'field:privacy'));
       await submit(request, { your_name: 'Mario', your_email: 'mario@example.com', privacy: '1' }, { hidden: ['privacy'] });
-      expect((await consentLog(request))[0].body.consent_features).toEqual(['privacy_policy', 'cookie_policy']);
+      const body = (await consentLog(request))[0].body;
+      expect(body.consent_features).toEqual(['privacy_policy', 'cookie_policy']);
+      // nascosto: nemmeno mostrato
+      expect(body.features_shown).toEqual(['privacy_policy', 'cookie_policy']);
     });
 
     test('checkbox a scelta multipla: basta una scelta spuntata', async ({ request }) => {
@@ -192,7 +199,7 @@ test.describe('Consensi dei form Avada', () => {
       await submit(request, { your_name: 'Mario', your_email: 'mario@example.com' });
       const log = await consentLog(request);
       expect(log).toHaveLength(1);
-      expect(log[0].body).toMatchObject({ optin: 'rejected', consent_features: '[]' });
+      expect(log[0].body).toMatchObject({ optin: 'rejected', consent_features: '[]', features_shown: ['privacy_policy', 'cookie_policy'] });
     });
   });
 

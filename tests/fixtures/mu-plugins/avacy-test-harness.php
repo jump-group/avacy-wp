@@ -86,7 +86,11 @@ add_filter( 'pre_http_request', function ( $preempt, $args, $url ) {
 		$log = get_option( 'avacy_test_consent_log', [] );
 		$log[] = [ 'url' => $url, 'body' => $args['body'] ?? null, 'headers' => $args['headers'] ?? [] ];
 		update_option( 'avacy_test_consent_log', $log, false );
-		return avacy_test_json_response( 201, [ 'ok' => true ] );
+		// il codice della risposta: 201 se il test non ne sceglie un altro
+		$status = (int) get_option( 'avacy_test_consent_status', 201 );
+		return $status === 0
+			? new WP_Error( 'avacy_test_fail', 'simulated consent failure' )
+			: avacy_test_json_response( $status, [ 'ok' => $status < 300 ] );
 	}
 
 	$isVendorList = strpos( $url, 'custom-vendor-list.json' ) !== false;
@@ -289,6 +293,7 @@ add_action( 'init', function () {
 		// deve poterla spegnere senza un secondo blueprint.
 		$allowed = [
 			'avacy_test_scenario',
+			'avacy_test_consent_status',
 			'avacy_test_banner_version',
 			'avacy_test_global_clash',
 			'avacy_preemptive_refresh_last',
@@ -339,6 +344,7 @@ add_action( 'init', function () {
 		delete_option( 'avacy_test_request_log' );
 		delete_option( 'avacy_test_lock_writes' );
 		delete_option( 'avacy_test_consent_log' );
+		delete_option( 'avacy_test_consent_status' );
 		delete_option( 'avacy_test_php_errors' );
 		// gli switch «Save» dei form, i campi scelti e l'identificativo: un test non deve ereditare quelli del precedente
 		global $wpdb;

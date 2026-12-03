@@ -124,16 +124,44 @@ class ConsentFeatures
      */
     public static function accepted(string $type, $id, array $tickedSlugs) : array
     {
-        $keys = [];
+        return self::shown($type, $id, $tickedSlugs, [])['accepted'];
+    }
+
+    /**
+     * Voci accettate e mostrate, dalla stessa mappa e nello stesso ordine. Non legge l'invio: le caselle le passa chi chiama.
+     * Mostrata: in «presa visione», o con la casella collegata visibile o spuntata (una spunta prova che c'era).
+     * Quindi ogni accettata e' anche mostrata. «Nessun campo»: ne' l'una ne' l'altra.
+     * @param array $tickedSlugs  gli slug delle caselle spuntate
+     * @param array $visibleSlugs gli slug delle caselle visibili nel form al momento dell'invio
+     * @return array{accepted: string[], shown: string[]}
+     */
+    public static function shown(string $type, $id, array $tickedSlugs, array $visibleSlugs) : array
+    {
+        // stessi nomi della scelta salvata, qualunque cosa passi l'integrazione
+        $tickedSlugs = array_map([self::class, 'slug'], $tickedSlugs);
+        $visibleSlugs = array_map([self::class, 'slug'], $visibleSlugs);
+        $accepted = [];
+        $shown = [];
         foreach (self::active() as $feature) {
             $choice = self::choice($type, $id, $feature);
             if ($choice === self::ACKNOWLEDGED) {
-                $keys[] = $feature['key'];
-            } elseif ($choice !== self::NONE && in_array(substr($choice, strlen(self::FIELD_PREFIX)), $tickedSlugs, true)) {
-                $keys[] = $feature['key'];
+                $accepted[] = $feature['key'];
+                $shown[] = $feature['key'];
+                continue;
+            }
+            if ($choice === self::NONE) {
+                continue;
+            }
+            $slug = substr($choice, strlen(self::FIELD_PREFIX));
+            $ticked = in_array($slug, $tickedSlugs, true);
+            if ($ticked) {
+                $accepted[] = $feature['key'];
+            }
+            if ($ticked || in_array($slug, $visibleSlugs, true)) {
+                $shown[] = $feature['key'];
             }
         }
-        return $keys;
+        return ['accepted' => $accepted, 'shown' => $shown];
     }
 
     // Una casella e' spuntata se il suo valore inviato non e' vuoto (un array: almeno un valore).

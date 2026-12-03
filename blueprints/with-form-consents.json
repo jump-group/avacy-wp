@@ -28,8 +28,8 @@
       }
     },
     {
-      "step": "wp-cli",
-      "command": "wp plugin activate avacy"
+      "step": "activatePlugin",
+      "pluginPath": "avacy/avacy.php"
     },
     {
       "step": "setSiteOptions",

@@ -38,7 +38,12 @@ class HtmlForms implements FormInterface {
 
         $consentData = wp_json_encode($selectedFields);
 
-        $consentFeatures = ConsentFeatures::accepted('HTML Forms', $contact_form['id'], self::tickedBoxes($contact_form['submission']));
+        // Visibili: le caselle del form al momento dell'invio.
+        $boxes = [];
+        self::parseFields($contact_form['markup'] ?? '', $boxes);
+        $visible = array_column($boxes, 'name');
+        $features = ConsentFeatures::shown('HTML Forms', $contact_form['id'], self::tickedBoxes($contact_form['submission']), $visible);
+        $consentFeatures = $features['accepted'];
 
         $sub = new FormSubmission(
             $ipAddress,
@@ -50,6 +55,8 @@ class HtmlForms implements FormInterface {
             $consentFeatures,
             $proof
         );
+
+        $sub->setFeaturesShown($features['shown']);
 
         return $sub;
     }
@@ -66,6 +73,7 @@ class HtmlForms implements FormInterface {
         $formData['submission'] = $submissionInput;
         $formData['id'] = $submission->form_id;
         $formData['source'] = htmlentities($form->markup);
+        $formData['markup'] = $form->markup;
         $formData['slug'] = htmlentities($form->slug);
 
         self::sendFormData($formData);

@@ -46,9 +46,107 @@ add_action( 'http_api_debug', function ( $response, $context, $class, $args, $ur
 	avacy_saas_local_log( 'responses.log', ( $args['method'] ?? 'GET' ) . "\t" . $url . "\t" . $status . "\t" . $body );
 }, 10, 5 );
 
+function avacy_saas_local_post_id( $slug, $type ) {
+	$post = get_page_by_path( $slug, OBJECT, $type );
+	return $post ? $post->ID : 0;
+}
+
 function avacy_saas_local_form_id( $slug ) {
-	$form = get_page_by_path( $slug, OBJECT, 'wpcf7_contact_form' );
-	return $form ? $form->ID : 0;
+	return avacy_saas_local_post_id( $slug, 'wpcf7_contact_form' );
+}
+
+// l'id del widget del form Elementor simulato (Elementor Pro e' a pagamento: non c'e' nel sito)
+const AVACY_SAAS_LOCAL_ELEMENTOR_FORM = 'elsaas1';
+
+// il prefisso delle option dei campi dati, come lo scrive la dashboard per ogni integrazione
+const AVACY_SAAS_LOCAL_FIELD_PREFIX = [
+	'Contact Form 7' => 'wpcf7',
+	'HTML Forms' => 'htmlforms',
+	'WP Forms' => 'wpforms',
+	'Avada Forms' => 'avadaforms',
+	'Elementor Forms' => 'elementorforms',
+	'WooCommerce Checkout Form' => 'wc',
+];
+
+// Avada simulata: il tipo di post del form, senza il suo codice
+add_action( 'init', function () {
+	register_post_type( 'fusion_form', [ 'public' => false, 'label' => 'Avada Forms' ] );
+} );
+
+// WooCommerce: una casella facoltativa nel checkout, come la aggiunge un tema o un plugin
+add_filter( 'woocommerce_checkout_fields', function ( $fields ) {
+	$fields['billing']['billing_privacy'] = [ 'type' => 'checkbox', 'label' => 'Newsletter (facoltativa)', 'required' => false, 'class' => [ 'form-row-wide' ], 'priority' => 999 ];
+	return $fields;
+} );
+
+// WooCommerce: un metodo di pagamento di prova che fallisce dopo la creazione dell'ordine (l'ordine resta in attesa e si puo' riprendere)
+add_action( 'plugins_loaded', function () {
+	if ( ! class_exists( 'WC_Payment_Gateway' ) ) {
+		return;
+	}
+	class Avacy_Saas_Local_Fail_Gateway extends WC_Payment_Gateway {
+		public function __construct() {
+			$this->id = 'avacy_fail';
+			$this->method_title = 'Pagamento che fallisce';
+			$this->title = 'Pagamento che fallisce';
+			$this->enabled = 'yes';
+			$this->has_fields = false;
+		}
+		public function process_payment( $order_id ) {
+			wc_add_notice( 'Pagamento rifiutato dalla prova.', 'error' );
+			return [ 'result' => 'failure' ];
+		}
+	}
+	add_filter( 'woocommerce_payment_gateways', function ( $gateways ) {
+		$gateways[] = 'Avacy_Saas_Local_Fail_Gateway';
+		return $gateways;
+	} );
+}, 20 );
+
+// WooCommerce: un pagamento rapido simulato (stile Apple Pay). Crea l'ordine con la stessa funzione del checkout,
+// ma da un'azione propria: non e' il canale del modulo classico. Il nonce lo verifica WooCommerce.
+add_action( 'wc_ajax_avacy_express', function () {
+	wc_maybe_define_constant( 'WOOCOMMERCE_CHECKOUT', true );
+	WC()->checkout()->process_checkout();
+	exit;
+} );
+
+// Il record di Elementor Pro ridotto ai due metodi che il plugin usa
+class Avacy_Saas_Local_Elementor_Record {
+	private $fields;
+	private $id;
+	public function __construct( array $fields, $id ) {
+		$this->fields = $fields;
+		$this->id = $id;
+	}
+	public function get( $key ) {
+		return $key === 'fields' ? $this->fields : ( $key === 'form_settings' ? [ 'id' => $this->id ] : null );
+	}
+}
+
+// Stato di un form scritto come lo salva la dashboard: Save, identificativo, campi dati, caratteristiche.
+// Nomi delle option scritti qui, non presi dal plugin: sono il formato salvato nei siti esistenti.
+// Prima azzera campi e caratteristiche del form: le caratteristiche non indicate tornano al valore predefinito.
+function avacy_saas_local_set_form( $type, $id, $ident, array $fields, array $features, $enabled ) {
+	$form = 'avacy_' . strtolower( str_replace( ' ', '_', $type ) ) . '_' . $id . '_';
+	$prefix = 'avacy_form_field_' . AVACY_SAAS_LOCAL_FIELD_PREFIX[ $type ] . '_' . ( $id === '' ? '' : $id . '_' );
+	foreach ( array_keys( wp_load_alloptions() ) as $k ) {
+		if ( strpos( $k, $prefix ) === 0 || strpos( $k, $form . 'consent_feature_' ) === 0 ) {
+			delete_option( $k );
+		}
+	}
+	foreach ( $fields as $f ) {
+		update_option( $prefix . $f, 'on' );
+	}
+	foreach ( $features as $key => $choice ) {
+		update_option( $form . 'consent_feature_' . $key, $choice );
+	}
+	update_option( $form . 'radio_enabled', $enabled ? 'on' : 'off' );
+	update_option( $form . 'form_user_identifier', $ident );
+}
+
+function avacy_saas_local_input() {
+	return json_decode( (string) file_get_contents( 'php://input' ), true ) ?: [];
 }
 
 add_action( 'init', function () {
@@ -86,8 +184,15 @@ add_action( 'init', function () {
 			'webspaceId' => get_option( 'avacy_webspace_id', '' ),
 			'apiToken' => get_option( 'avacy_api_token', '' ),
 			'forms' => $forms,
-			// l'ultimo passo del blueprint crea le pagine: finche' mancano, Playground sta ancora preparando il sito
-			'ready' => (bool) get_page_by_path( 'cf7-solo-email' ),
+			// l'ultimo passo del blueprint crea questa pagina: finche' manca, Playground sta ancora preparando il sito
+			'integrations' => [
+				'html_forms' => avacy_saas_local_post_id( 'hf-saas', 'html-form' ),
+				'wpforms' => avacy_saas_local_post_id( 'wpf-saas', 'wpforms' ),
+				'avada' => avacy_saas_local_post_id( 'avada-saas', 'fusion_form' ),
+				'elementor' => AVACY_SAAS_LOCAL_ELEMENTOR_FORM,
+				'woo_product' => (int) get_option( 'avacy_saas_local_woo_product' ),
+			],
+			'ready' => (bool) get_page_by_path( 'avacy-saas-local-ready' ),
 		] );
 		exit;
 	}
@@ -129,6 +234,92 @@ add_action( 'init', function () {
 		update_option( \Jumpgroup\Avacy\SendFormsToConsentSolution::enabledOptionName( 'Contact Form 7', $id ), 'on' );
 		update_option( \Jumpgroup\Avacy\SendFormsToConsentSolution::identifierOptionName( 'Contact Form 7', $id ), sanitize_key( $_GET['ident'] ?? '' ) );
 		echo wp_json_encode( [ 'formId' => $id ] );
+		exit;
+	}
+
+	// POST {type, id, ident, fields[], features{chiave: scelta}, enabled?}: un form di qualunque integrazione
+	if ( strpos( $uri, '/avacy-saas-local/configure' ) !== false ) {
+		$in = avacy_saas_local_input();
+		if ( ! isset( AVACY_SAAS_LOCAL_FIELD_PREFIX[ $in['type'] ?? '' ] ) ) {
+			status_header( 400 );
+			echo wp_json_encode( [ 'error' => 'tipo sconosciuto' ] );
+			exit;
+		}
+		avacy_saas_local_set_form( $in['type'], (string) ( $in['id'] ?? '' ), (string) ( $in['ident'] ?? '' ), $in['fields'] ?? [], $in['features'] ?? [], $in['enabled'] ?? true );
+		echo wp_json_encode( [ 'ok' => true ] );
+		exit;
+	}
+
+	// POST {name, value|null}: un'option di WooCommerce tra quelle ammesse; risponde con il valore di prima
+	if ( strpos( $uri, '/avacy-saas-local/option' ) !== false ) {
+		$in = avacy_saas_local_input();
+		$name = (string) ( $in['name'] ?? '' );
+		if ( ! in_array( $name, [ 'woocommerce_terms_page_id' ], true ) ) {
+			status_header( 400 );
+			echo wp_json_encode( [ 'error' => 'option non ammessa' ] );
+			exit;
+		}
+		$before = get_option( $name, '' );
+		if ( ( $in['value'] ?? null ) === null ) {
+			delete_option( $name );
+		} else {
+			update_option( $name, (string) $in['value'] );
+		}
+		echo wp_json_encode( [ 'before' => $before ] );
+		exit;
+	}
+
+	// POST: la coda di Action Scheduler come dal cron (riserva della pagina di ringraziamento e nuovi tentativi di WooCommerce).
+	// Dopo init: prima Action Scheduler non e' pronto
+	if ( strpos( $uri, '/avacy-saas-local/woo-queue' ) !== false ) {
+		add_action( 'wp_loaded', function () {
+			$done = class_exists( 'ActionScheduler_QueueRunner' ) ? ActionScheduler_QueueRunner::instance()->run( 'Avacy saas-local' ) : 0;
+			echo wp_json_encode( [ 'done' => $done ] );
+			exit;
+		} );
+		return;
+	}
+
+	// POST {webspaceKey, webspaceId, apiToken}: il sito collegato al SaaS locale, come dopo il salvataggio della dashboard
+	if ( strpos( $uri, '/avacy-saas-local/credentials' ) !== false ) {
+		$in = avacy_saas_local_input();
+		update_option( 'avacy_webspace_key', (string) $in['webspaceKey'] );
+		update_option( 'avacy_webspace_id', (string) $in['webspaceId'] );
+		update_option( 'avacy_api_token', (string) $in['apiToken'] );
+		echo wp_json_encode( [ 'ok' => true ] );
+		exit;
+	}
+
+	// POST {data, hidden?, status?, version?}: un invio di Avada Forms, con gli hook veri e i dati nella loro forma
+	// (come ajax_form_submit(): i dati, poi da Builder 3.11.6 il messaggio finale con l'esito delle azioni)
+	if ( strpos( $uri, '/avacy-saas-local/avada' ) !== false ) {
+		$in = avacy_saas_local_input();
+		$form_id = avacy_saas_local_post_id( 'avada-saas', 'fusion_form' );
+		$version = $in['version'] ?? '3.16.4';
+		define( 'FUSION_BUILDER_VERSION', $version );
+		do_action( 'fusion_form_submission_data', [
+			'submission' => [ 'form_id' => 1, 'time' => gmdate( 'Y-m-d H:i:s' ), 'source_url' => home_url( '/' ), 'post_id' => 0, 'user_id' => 0, 'ip' => $_SERVER['REMOTE_ADDR'] ?? '' ],
+			'data' => $in['data'] ?? [],
+			'field_labels' => [],
+			'field_types' => [],
+			'hidden_field_names' => $in['hidden'] ?? [],
+			'fields_holding_privacy_data' => [],
+		], $form_id );
+		if ( version_compare( $version, '3.11.6', '>=' ) ) {
+			apply_filters( 'awb_form_return_message', [ 'status' => $in['status'] ?? 'success', 'info' => 'form_submitted' ], $form_id, [] );
+		}
+		echo wp_json_encode( [ 'ok' => true ] );
+		exit;
+	}
+
+	// POST {fields: {custom_id: {type, value}}}: un invio di Elementor Pro, con l'hook vero e un record finto
+	if ( strpos( $uri, '/avacy-saas-local/elementor' ) !== false ) {
+		$fields = [];
+		foreach ( ( avacy_saas_local_input()['fields'] ?? [] ) as $cid => $f ) {
+			$fields[ $cid ] = [ 'id' => $cid, 'type' => $f['type'], 'title' => $cid, 'value' => $f['value'], 'raw_value' => $f['value'], 'required' => '' ];
+		}
+		do_action( 'elementor_pro/forms/new_record', new Avacy_Saas_Local_Elementor_Record( $fields, AVACY_SAAS_LOCAL_ELEMENTOR_FORM ), new stdClass() );
+		echo wp_json_encode( [ 'ok' => true ] );
 		exit;
 	}
 }, 0 );

@@ -45,7 +45,9 @@ class ContactForm7 implements FormInterface
         $proof = self::getHTMLForm($id);
         $consentData = wp_json_encode($selectedFields);
         $identifier = $posted_data[$identifierKey] ?? null;
-        $consentFeatures = ConsentFeatures::accepted('Contact Form 7', $id, self::tickedBoxes($contact_form, $posted_data));
+        $boxes = self::boxes($contact_form, $posted_data);
+        $features = ConsentFeatures::shown('Contact Form 7', $id, $boxes['ticked'], $boxes['visible']);
+        $consentFeatures = $features['accepted'];
 
         $sub = new FormSubmission(
             $ipAddress,
@@ -57,6 +59,7 @@ class ContactForm7 implements FormInterface
             $consentFeatures,
             $proof
         );
+        $sub->setFeaturesShown($features['shown']);
 
         return $sub;
     }
@@ -125,13 +128,15 @@ class ContactForm7 implements FormInterface
         return $boxes;
     }
 
-    // Gli slug delle caselle spuntate. Con l'opzione 'invert' di un acceptance il consenso e' la casella NON spuntata.
-    private static function tickedBoxes($contact_form, $posted_data) : array {
+    // Gli slug delle caselle del form (visibili) e di quelle spuntate. Con l'opzione 'invert' di un acceptance il consenso e' la casella NON spuntata.
+    private static function boxes($contact_form, $posted_data) : array {
         $ticked = [];
+        $visible = [];
         foreach ($contact_form->scan_form_tags() as $tag) {
             if ($tag->name === '' || !in_array($tag->basetype, ['acceptance', 'checkbox'], true)) {
                 continue;
             }
+            $visible[] = ConsentFeatures::slug($tag->name);
             $isTicked = ConsentFeatures::isTicked($posted_data[$tag->name] ?? '');
             if ($tag->basetype === 'acceptance' && $tag->has_option('invert')) {
                 $isTicked = !$isTicked;
@@ -140,7 +145,7 @@ class ContactForm7 implements FormInterface
                 $ticked[] = ConsentFeatures::slug($tag->name);
             }
         }
-        return $ticked;
+        return ['ticked' => $ticked, 'visible' => $visible];
     }
 
     private static function getFields($id) {

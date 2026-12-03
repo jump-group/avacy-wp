@@ -47,7 +47,9 @@ class WpForms implements FormInterface {
         }
 
         $consentData = wp_json_encode($selectedFields);
-        $consentFeatures = ConsentFeatures::accepted('WP Forms', $id, self::tickedBoxes($submittedFields));
+        // Caselle visibili: quelle della definizione del form, non i valori inviati.
+        $features = ConsentFeatures::shown('WP Forms', $id, self::tickedBoxes($submittedFields), self::visibleBoxes($contact_form['form_data'] ?? []));
+        $consentFeatures = $features['accepted'];
 
         $proofs = self::getHTMLForm($id);
         $sub = new FormSubmission(
@@ -60,6 +62,7 @@ class WpForms implements FormInterface {
             $consentFeatures,
             $proofs
         );
+        $sub->setFeaturesShown($features['shown']);
 
         return $sub;
     }
@@ -67,6 +70,7 @@ class WpForms implements FormInterface {
     public static function wpfFormSubmitted($fields, $entry, $form_data, $entry_id) {
         $formData['fields'] = $fields;
         $formData['id'] = absint($entry['id']);
+        $formData['form_data'] = $form_data;
 
         self::sendFormData($formData);
     }
@@ -151,6 +155,18 @@ class WpForms implements FormInterface {
             }
         }
         return $ticked;
+    }
+
+    // Le chiavi delle caselle presenti nella definizione del form (vuota se manca).
+    private static function visibleBoxes($formData) : array {
+        $visible = [];
+        $fields = is_array($formData) && is_array($formData['fields'] ?? null) ? $formData['fields'] : [];
+        foreach($fields as $field) {
+            if(is_array($field) && in_array($field['type'] ?? '', self::CHECKBOX_TYPES, true)) {
+                $visible[] = ConsentFeatures::slug(self::boxKey($field['id'] ?? ''));
+            }
+        }
+        return $visible;
     }
 
     private static function getFields($id) {

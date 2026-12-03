@@ -4,8 +4,8 @@
   "login": true,
   "steps": [
     {
-      "step": "wp-cli",
-      "command": "wp plugin activate avacy"
+      "step": "activatePlugin",
+      "pluginPath": "avacy/avacy.php"
     }
   ]
 }

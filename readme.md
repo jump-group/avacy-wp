@@ -4,7 +4,7 @@ Tags: cookie banner, gdpr, cookie consent, consent, privacy
 Requires at least: 5.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.2
+Stable tag: 1.6.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -126,6 +126,29 @@ They are two versions of the Avacy banner. Avacy decides which one your webspace
 
 == Changelog ==
 
+= 1.6.0 =
+
+Consents from the WooCommerce checkout: sent when the customer clicks "Place order", with a fallback from the order confirmation page. And the consents each person was shown.
+
+* **Consents shown.** Contact Form 7, WPForms, Elementor Forms, Avada Forms and HTML Forms now also send which consents the person was shown. An unticked checkbox is recorded as refused, not as never seen.
+* **WooCommerce classic checkout.** The consent is sent when the customer clicks "Place order", even if the payment then fails, instead of from the thank-you page. It includes the ticked and unticked checkboxes, privacy and cookie policy as acknowledged, and the terms and conditions when the checkout shows their checkbox. Reloading the thank-you page no longer sends the consent again.
+* **Fallback from the order confirmation page.** Orders that don't come from the "Place order" button of the classic checkout (Checkout block, express payments such as Apple Pay or Google Pay) are recorded when the customer reaches the order confirmation page: privacy and cookie policy as acknowledged, plus the checkboxes the customer ticked when the plugin can read them. Never a refusal, never the terms and conditions, and without the list of consents shown. The proof says that the consent comes from the confirmation page. For a more accurate proof of consent, send these consents with the Avacy API.
+* The fallback is sent in the background by the WordPress cron, not by the page. On a site with little traffic it arrives late; with the WordPress cron turned off it is never sent. We recommend running the WordPress cron from a system cron job.
+* If privacy and cookie policy are linked to a checkbox and the plugin doesn't know if the customer ticked it, the fallback records the order without consents, instead of a refused consent as before.
+* Terms and conditions linked to a checkbox other than the WooCommerce terms checkbox are no longer recorded.
+* The fallback is only for orders from the classic checkout and from the Checkout block or express payments. Orders created in the admin (also when the customer pays them from the "Pay for order" page), by code, by an app, with the WooCommerce REST API or through any other channel are not recorded. To record their consents, integrate with the Avacy API.
+* Not recorded: orders whose payment failed. They are recorded if they are paid later.
+* Not recorded: subscription renewals. WooCommerce Subscriptions has not been tested.
+* Not recorded: the confirmation page opened by shop staff. The order is recorded when the customer opens it.
+* Not recorded: orders older than 24 hours, and Checkout block or express payment orders placed before the update.
+* An order placed just before the update may be recorded twice if the customer reloads the confirmation page right after the update. Update outside your busiest hours.
+* The proof of consent no longer contains the whole checkout form: only the consent part (privacy text and linked checkboxes, ticked or not), without personal data, with the plugin version, the date and time, and the last change date of the privacy and terms pages. The fallback proof also has the order creation date.
+* The IP address is the one WooCommerce saved on the order. Unlike the other forms, which use the address of the connection, WooCommerce first reads the X-Real-IP and X-Forwarded-For headers: behind a CDN or proxy this is the visitor's address, but a visitor can also forge these headers.
+* If Avacy can't be reached or doesn't answer, the plugin tries again on its own, up to three more times over about 70 minutes. If the consent still can't be recorded, it adds a note to the order, without personal data.
+* WooCommerce: the Company and State/Province fields are now actually sent. If you had ticked them in the panel, tick them again and save. If one of them was the identification field or the only data field, "Save changes" stays off until you choose another one.
+* The "Consent Archive" tab warns you when the checkout page uses the Checkout block, and when a consent checkbox is ticked by default.
+* The Italian translation includes the new texts.
+
 = 1.5.2 =
 
 Complete Italian translation of the plugin.
@@ -188,6 +211,9 @@ Integrate WP Consent API: when the [WP Consent API](https://wordpress.org/plugin
 Older versions are listed in the file changelog.md inside the plugin.
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+WooCommerce: consents are now sent at "Place order" on the classic checkout. Checkout block and express payments get a fallback from the order confirmation page, sent by the WordPress cron. Admin, REST API and failed orders are not recorded: see the changelog. Update outside busy hours.
 
 = 1.5.1 =
 If your forms stopped sending consents after you entered the Access Key again, open the "Consent Archive" tab and turn them back on: the update prevents it from happening again, but does not restore them.

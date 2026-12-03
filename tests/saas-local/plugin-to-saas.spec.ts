@@ -95,7 +95,7 @@ test('4. casella collegata alla newsletter: la caratteristica c\'è solo se spun
   expect((await archived(unticked)).consent_features).not.toContain('newsletter');
 });
 
-// caso 5: identificativo senza campi dati. La dashboard 1.5.x non lo salva col pulsante,
+// Identificativo senza campi dati. La dashboard 1.5.x non lo salva col pulsante,
 // ma lo stato esiste (Invio nel form, o salvato prima della 1.5.0): si scrive a mano.
 let noDataEmail = '';
 let noDataStatuses: string[] = [];
