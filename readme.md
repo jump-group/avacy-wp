@@ -1,14 +1,14 @@
-=== Avacy CMP ===
+=== Avacy CMP – Cookie Banner, Cookie Consent & Cookie Law for GDPR / ePrivacy ===
 Contributors: jumptech
-Tags: cookie banner, gdpr, cookie consent, consent, privacy
+Tags: cookie banner, cookie consent, gdpr, cookie law, google consent mode
 Requires at least: 5.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Show the Avacy cookie banner, block trackers until consent is given, and keep form consents in your Avacy consent archive.
+Consent archive for forms and WooCommerce, cookie banner and preemptive block. IAB TCF 2.4 registered CMP with Google Consent Mode v2.
 
 == Description ==
 
@@ -125,6 +125,13 @@ They are two versions of the Avacy banner. Avacy decides which one your webspace
 6. All your web spaces together in one Team.
 
 == Changelog ==
+
+= 1.6.1 =
+
+New plugin name and tags on WordPress.org, and a revised Italian translation.
+
+* The plugin is now called "Avacy CMP – Cookie Banner, Cookie Consent & Cookie Law for GDPR / ePrivacy".
+* The Italian translation follows the WordPress.org Italian glossary and style guide.
 
 = 1.6.0 =
 

@@ -2,6 +2,13 @@
 
 Full history of the Avacy CMP plugin. The same entries of the latest versions are in the Changelog section of `readme.md`, which is what WordPress.org shows.
 
+### 1.6.1
+
+New plugin name and tags on WordPress.org, and a revised Italian translation.
+
+* The plugin is now called "Avacy CMP – Cookie Banner, Cookie Consent & Cookie Law for GDPR / ePrivacy".
+* The Italian translation follows the WordPress.org Italian glossary and style guide.
+
 ### 1.6.0
 
 Consents from the WooCommerce checkout: sent when the customer clicks "Place order", with a fallback from the order confirmation page. And the consents each person was shown.
