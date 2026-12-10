@@ -2,7 +2,7 @@
 # This file is distributed under the GPL v2 or later license.
 msgid ""
 msgstr ""
-"Project-Id-Version: Avacy 1.6.0\n"
+"Project-Id-Version: Avacy 1.6.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/avacy\n"
 "POT-Creation-Date: 2026-12-01T14:35:27+00:00\n"
 "PO-Revision-Date: 2026-11-30 17:10+0100\n"
@@ -18,8 +18,8 @@ msgstr ""
 
 #. Plugin Name of the plugin
 #: avacy.php
-msgid "Avacy: GDPR Consent Solution, Cookie Banner and more"
-msgstr "Avacy: consenso GDPR, cookie banner e altro"
+msgid "Avacy CMP – Cookie Banner, Cookie Consent & Cookie Law for GDPR / ePrivacy"
+msgstr "Avacy CMP – Cookie Banner, Cookie Consent & Cookie Law for GDPR / ePrivacy"
 
 #. Plugin URI of the plugin
 #: avacy.php
@@ -32,8 +32,9 @@ msgid ""
 "Avacy's compliance plugin offers an all-in-one, easy solution for a GDPR "
 "compliant website, with features verified by experienced lawyers."
 msgstr ""
-"Il plugin di Avacy è una soluzione completa e semplice per rendere il tuo "
-"sito conforme al GDPR, con funzioni verificate da avvocati esperti."
+"Il plugin di Avacy offre una soluzione tutto-in-uno e semplice per rendere "
+"il tuo sito conforme al GDPR, con funzionalità verificate da avvocati "
+"esperti."
 
 #. Author of the plugin
 #: avacy.php
@@ -44,18 +45,19 @@ msgstr "Jump Group"
 msgid ""
 "Avacy could not be reached, so nothing was removed. Please try again later."
 msgstr ""
-"Avacy non è raggiungibile e non è stato rimosso niente. Riprova più tardi."
+"Avacy non è raggiungibile, quindi il plugin non ha rimosso nulla. Riprova "
+"più tardi."
 
 #: src/AddAdminInterface.php:70
 msgid ""
 "Avacy can't load the data of this account. Please contact Avacy support."
 msgstr ""
-"Avacy non riesce a caricare i dati di questo account. Contatta il supporto "
+"Avacy non riesce a caricare i dati di questo account. Contatta l'assistenza "
 "di Avacy."
 
 #: src/AddAdminInterface.php:169 src/PreemptiveBlock.php:248
 msgid "You do not have sufficient permissions to access this page."
-msgstr "Non hai i permessi sufficienti per accedere a questa pagina."
+msgstr "Non hai le autorizzazioni sufficienti per accedere a questa pagina."
 
 #: src/AddAdminInterface.php:237
 msgid "The changes have been saved successfully."
@@ -94,7 +96,8 @@ msgstr "L'Access Key è stata rimossa."
 #, php-format
 msgid "Form \"%s\" was not saved: choose the user identifier field."
 msgstr ""
-"Il form «%s» non è stato salvato. Scegli il campo di identificazione utente."
+"Il modulo «%s» non è stato salvato. Scegli il campo di identificazione "
+"utente."
 
 #: src/AddAdminInterface.php:676 src/views/avacy-dashboard.php:296
 msgid "User identification field"
@@ -102,7 +105,7 @@ msgstr "Campo di identificazione utente"
 
 #: src/AddAdminInterface.php:689
 msgid "Avacy: some forms need your attention."
-msgstr "Avacy: alcuni form richiedono la tua attenzione."
+msgstr "Avacy: alcuni moduli richiedono la tua attenzione."
 
 #: src/ConsentFeatures.php:28
 msgid "Privacy policy"
@@ -138,27 +141,27 @@ msgstr "Termini e condizioni"
 
 #: src/ConsentFeatures.php:92
 msgid "The linked field is no longer in the form. Choose another one."
-msgstr "Il campo collegato non è più nel form. Scegline un altro."
+msgstr "Il campo collegato non è più nel modulo. Scegline un altro."
 
 #: src/ConsentFeatures.php:200
 msgid ""
 "This checkbox is not set as required in the form. Make it required in the "
 "form builder."
 msgstr ""
-"Questa casella non è obbligatoria nel form. Rendila obbligatoria nel form "
-"builder."
+"Questo checkbox non è obbligatorio nel modulo. Rendilo obbligatorio nel "
+"builder del modulo."
 
 #: src/ConsentFeatures.php:202
 msgid ""
 "Required checkbox: this consent must be optional. Make it optional in the "
 "form builder."
 msgstr ""
-"Casella obbligatoria: questo consenso deve essere facoltativo. Rendila "
-"facoltativa nel form builder."
+"Checkbox obbligatorio: questo consenso deve essere facoltativo. Rendilo "
+"facoltativo nel builder del modulo."
 
 #: src/ConsentFeatures.php:223
 msgid "The tracking pixel needs its own checkbox."
-msgstr "Il pixel di tracciamento richiede una casella dedicata."
+msgstr "Il pixel di tracciamento richiede un checkbox dedicato."
 
 #. translators: %d: HTTP status code returned by the Avacy consent archive.
 #: src/Integrations/WooCommerceCheckoutForm.php:611
@@ -178,11 +181,11 @@ msgid ""
 "are not recorded. For a more accurate proof of consent, send it with the "
 "Avacy API."
 msgstr ""
-"La pagina di checkout usa il blocco Checkout: il plugin registra un "
+"La pagina di pagamento usa il blocco Pagamento: il plugin registra un "
 "consenso di riserva dalla pagina di conferma dell'ordine. Registra privacy "
-"e cookie solo se sono impostate come presa visione. Le voci collegate a una "
-"casella non vengono registrate. Per una prova di consenso più precisa, "
-"invia il consenso con l'API di Avacy."
+"policy e cookie policy solo se sono impostate su Presa visione. Non "
+"registra i consensi collegati a un checkbox. Per una prova di consenso più "
+"precisa, invia il consenso con l'API di Avacy."
 
 #. translators: %s: names of the checkboxes.
 #: src/Integrations/WooCommerceCheckoutForm.php:995
@@ -191,8 +194,8 @@ msgid ""
 "Pre-ticked checkboxes are recorded as accepted: %s. Leave consent checkboxes "
 "unticked."
 msgstr ""
-"Le caselle spuntate in partenza vengono registrate come accettate: %s. "
-"Lascia le caselle di consenso non spuntate."
+"Il plugin registra come accettati i checkbox già spuntati: %s. Lascia non "
+"spuntati i checkbox di consenso."
 
 #: src/views/avacy-dashboard.php:29
 msgid "Connect to Avacy"
@@ -276,8 +279,8 @@ msgid ""
 "To modify the appearance of the cookie banner <a href=%s "
 "target=\"_blank\">click here</a>."
 msgstr ""
-"Per modificare l'aspetto del cookie banner <a href=%s "
-"target=\"_blank\">clicca qui</a>."
+"Per modificare l'aspetto del cookie banner <a href=%s target=\"_blank\">fai "
+"clic qui</a>."
 
 #: src/views/avacy-dashboard.php:143
 msgid "Current banner version:"
@@ -369,7 +372,7 @@ msgstr "Invia all'archivio consensi"
 msgid ""
 "The saved identifier field is no longer in the form. Choose another one."
 msgstr ""
-"Il campo di identificazione salvato non è più nel form. Scegline un altro."
+"Il campo di identificazione salvato non è più nel modulo. Scegline un altro."
 
 #: src/views/avacy-dashboard.php:307
 msgid "Select which data to save on Avacy"
@@ -393,7 +396,7 @@ msgstr "Connetti"
 
 #: src/views/avacy-dashboard.php:375
 msgid "Save changes"
-msgstr "Salva modifiche"
+msgstr "Salva le modifiche"
 
 #. translators: %s: link to the Consent Archive tab.
 #: src/views/avacy-dashboard.php:382
@@ -402,5 +405,5 @@ msgid ""
 "To save, complete the highlighted forms in the %s tab: choose the user "
 "identification field and at least one data field."
 msgstr ""
-"Per salvare, completa i form evidenziati nella scheda %s. Scegli il campo di "
-"identificazione utente e almeno un campo dati."
+"Per salvare, completa i moduli evidenziati nella scheda %s. Scegli il campo "
+"di identificazione utente e almeno un campo dati."
