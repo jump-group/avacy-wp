@@ -451,14 +451,18 @@ test.describe('Caratteristiche di consenso — dashboard', () => {
   test('un valore non valido nel salvataggio è ignorato', async ({ page, request }) => {
     const b = builders[2];
     const { id } = await formRow(page, b);
-    await page.evaluate(async ({ name }) => {
+    // i valori nei menu: partono nel pacchetto JSON della tabella, come in un salvataggio vero
+    await page.evaluate(async ({ name, valid, box }) => {
       const form = document.querySelector('form#avacy-form') as HTMLFormElement;
-      const data = new FormData(form);
-      data.set(name, 'field:non_esiste');
-      await fetch(form.action, { method: 'POST', body: data });
-    }, { name: featureOpt(b, id, 'newsletter') });
+      (form.querySelector(`sl-select[name="${name}"]`) as any).value = 'field:non_esiste';
+      (form.querySelector(`sl-select[name="${valid}"]`) as any).value = box;
+      // form.action e' l'input nascosto «action»: l'indirizzo vero sta nell'attributo
+      await fetch(form.getAttribute('action')!, { method: 'POST', body: new FormData(form) });
+    }, { name: featureOpt(b, id, 'newsletter'), valid: featureOpt(b, id, 'marketing'), box: `field:${b.boxKey}` });
     const state = await (await request.get('/avacy-test-api/state')).json();
     expect(state.consentFeatures[featureOpt(b, id, 'newsletter')]).toBeUndefined();
+    // quello valido nello stesso salvataggio si scrive: la tabella e' stata letta
+    expect(state.consentFeatures[featureOpt(b, id, 'marketing')]).toBe(`field:${b.boxKey}`);
   });
 
   test.describe('avvisi', () => {
@@ -805,6 +809,69 @@ test.describe('Campo identificativo', () => {
     await page.waitForSelector('.wrap:not(.hide)');
     await expect(page.locator('sl-alert[variant=danger]')).toHaveCount(0);
     expect((await state(request)).consentFeatures[featureOpt(builders[2], a, 'newsletter')]).toBe('field:privacy');
+  });
+
+  // max_input_vars: con tanti form PHP scartava in silenzio le ultime variabili del POST
+  test('la tabella dei form parte in un solo campo JSON e si salva', async ({ page, request }) => {
+    await call(request, '/avacy-test-api/reset');
+    await setCredentials(request);
+    const { a, b } = await twoForms(page);
+    const rowB = page.locator(`tbody[id="avacy-form-html_forms_${b}"]`);
+    await rowB.locator('sl-switch').click();
+    const identifier = rowB.locator('sl-select[name$="_form_user_identifier"]');
+    await identifier.click();
+    await identifier.locator('sl-option').first().click();
+    await rowB.locator('.AvacyData__Checkboxes sl-checkbox').first().click();
+
+    const [req] = await Promise.all([
+      page.waitForRequest((r) => r.url().includes('admin-post.php') && r.method() === 'POST'),
+      page.locator('sl-button.Submit--Global').click(),
+    ]);
+    await page.waitForURL(/page=avacy-plugin-settings/);
+    await page.waitForSelector('.wrap:not(.hide)');
+
+    const body = new URLSearchParams(req.postData() ?? '');
+    const payload = JSON.parse(body.get('avacy_forms_payload') ?? 'null');
+    expect(payload.v).toBe(1);
+    expect(payload.fields).toContainEqual([switchOf(b), 'on']);
+    // nessun campo della tabella fuori dal pacchetto: il POST resta corto con qualsiasi numero di form
+    expect([...body.keys()].filter((k) => k.startsWith('avacy_html_forms_') || k.startsWith('avacy_form_field_'))).toEqual([]);
+    expect([...body.keys()].length).toBeLessThan(20);
+
+    await expect(page.locator('sl-alert[variant=success]')).toContainText('The changes have been saved successfully.');
+    await expect(page.locator('sl-alert[variant=danger]')).toHaveCount(0);
+    const st = await state(request);
+    expect(st.formSwitches[switchOf(b)]).toBe('on');
+    expect(st.formSwitches[switchOf(a)]).toBe('off');
+  });
+
+  test('pacchetto della tabella non partito (script rotto): nessun form cambia, un solo avviso rosso, il resto della pagina si salva', async ({ page, request }) => {
+    await call(request, '/avacy-test-api/reset');
+    await setCredentials(request);
+    await call(request, '/avacy-test-api/set', { avacy_show_banner: 'on' });
+    const { a } = await twoForms(page);
+    await call(request, '/avacy-test-api/set', { [switchOf(a)]: 'on', [`avacy_html_forms_${a}_form_user_identifier`]: 'email' });
+    // lo script della dashboard si rompe proprio mentre impacchetta la tabella
+    await page.route('**/styles/avacy-dashboard.js*', async (route) => {
+      const js = await (await route.fetch()).text();
+      await route.fulfill({ contentType: 'application/javascript', body: js.replace('const json = JSON.stringify', 'throw new Error("rotto"); const json = JSON.stringify') });
+    });
+    await openArchive(page);
+    await page.evaluate(() => {
+      (document.querySelector('sl-checkbox[name=avacy_show_banner]') as any).checked = false;
+      (document.querySelector('form#avacy-form') as HTMLFormElement).submit();
+    });
+    await page.waitForURL(/page=avacy-plugin-settings/);
+    await page.waitForSelector('.wrap:not(.hide)');
+
+    // un solo avviso, rosso, che dice tutte e due le cose: niente «modifiche salvate» in verde
+    await expect(page.locator('sl-alert[variant=danger]')).toHaveCount(1);
+    await expect(page.locator('sl-alert[variant=danger]')).toContainText('The cookie banner and preemptive block settings were saved. The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.');
+    await expect(page.locator('sl-alert[variant=success]')).toHaveCount(0);
+    const st = await state(request);
+    expect(st.formSwitches[switchOf(a)]).toBe('on'); // com'era, anche se nel POST i campi singoli ci sono
+    expect(st.showBanner).toBe(''); // il resto della pagina si salva
+    await call(request, '/avacy-test-api/set', { avacy_show_banner: 'on' });
   });
 
   test('identificativo salvato che non esiste più: avviso sotto il menu e notice; un identificativo valido non ne ha', async ({ page, request }) => {

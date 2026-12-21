@@ -150,6 +150,34 @@ function init() {
       globalSubmitStatus();
     });
 
+  // La tabella dei form parte in un solo campo JSON: con tanti form le variabili superano
+  // max_input_vars e PHP scarta le ultime in silenzio. Se qualcosa va storto il campo non parte
+  // e il server non tocca i form.
+  const formsTable = document.querySelector(".AvacyForms");
+  form &&
+    formsTable &&
+    form.addEventListener("formdata", (event) => {
+      try {
+        // registrato dopo i componenti Shoelace: i loro valori sono gia' nel POST
+        const names = new Set(
+          [...formsTable.querySelectorAll("sl-switch[name], sl-checkbox[name], sl-select[name]")].map((el) => el.name)
+        );
+        const fields = [...event.formData.entries()]
+          .filter(([name]) => names.has(name))
+          .map(([name, value]) => [name, String(value)]);
+        // ogni menu manda sempre il suo valore: se ne manca uno il pacchetto non e' completo
+        const sent = new Set(fields.map(([name]) => name));
+        formsTable.querySelectorAll("sl-select[name]").forEach((select) => {
+          if (!sent.has(select.name)) throw new Error("Avacy: " + select.name + " is missing from the form data");
+        });
+        const json = JSON.stringify({ v: 1, fields });
+        names.forEach((name) => event.formData.delete(name));
+        event.formData.append("avacy_forms_payload", json);
+      } catch (error) {
+        console.error(error);
+      }
+    });
+
   tab_group &&
     tab_group.addEventListener("sl-tab-show", (event) => {
       active_tab_input.value = event.detail.name;
