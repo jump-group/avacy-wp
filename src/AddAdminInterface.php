@@ -25,6 +25,11 @@ class AddAdminInterface
   const SETTINGS_NONCE = 'avacy-plugin-settings-group-options';
   // Campo nascosto che la vista mette solo insieme alla tabella dei form
   const FORMS_TABLE_FIELD = 'avacy_forms_table_rendered';
+  // I valori della tabella dei form in un solo campo JSON: PHP scarta in silenzio le variabili oltre max_input_vars
+  const FORMS_PAYLOAD_FIELD = 'avacy_forms_payload';
+
+  // La tabella dei form c'era ma il suo campo JSON no: saveFields non l'ha salvata, AvacyAdminSave lo dice
+  private static $formsNotSaved = false;
 
   private static function isDenial($result, array $denials) {
     return !empty($result)
@@ -203,6 +208,9 @@ class AddAdminInterface
     $notices = [];
 
     if (empty($tenant) || empty($webspaceKey)) {
+      foreach (self::saveNotices(false) as $notice) {
+        add_settings_error($notice[0], $notice[1], $notice[2], $notice[3]);
+      }
       set_transient('settings_errors', get_settings_errors(), 30);
       wp_safe_redirect($redirect_to);
       exit;
@@ -231,13 +239,8 @@ class AddAdminInterface
         PreemptiveBlock::refreshRules();
       }
 
-      $notices[] = [
-        'avacy_settings',
-        'settings_saved',
-        __('The changes have been saved successfully.', 'avacy'),
-        'success'
-      ];
     }
+    $notices = array_merge($notices, self::saveNotices(empty($checkSaasAccount)));
 
     // if current avacy_webspace_key and avacy_tenant are not the same as the new ones, update them
     if (get_option('avacy_tenant') !== $tenant || get_option('avacy_webspace_key') !== $webspaceKey) {
@@ -519,7 +522,8 @@ class AddAdminInterface
       'avacy-dashboard',
       plugins_url( '/../styles/avacy-dashboard.js', __FILE__ ),
       array(),
-      '1.0',
+      // la data del file: dopo un aggiornamento il browser non usa lo script vecchio, che non manda la tabella dei form
+      (string) filemtime( __DIR__ . '/../styles/avacy-dashboard.js' ),
       true
     );
 
@@ -560,9 +564,63 @@ class AddAdminInterface
       return;
     }
 
-    // get all forms saved in the database
-    $forms = self::detectAllForms();
+    // Senza il pacchetto completo non si tocca nessun form: meglio non salvare che spegnere.
+    $request = self::formsTableRequest($_POST);
+    if ($request === null) {
+      self::$formsNotSaved = true;
+      return;
+    }
 
+    self::saveForms(self::detectAllForms(), $request);
+  }
+
+  /**
+   * L'esito del salvataggio. Se la tabella dei form non si e' salvata c'e' un solo avviso rosso,
+   * senza il verde «modifiche salvate»: niente segnali contraddittori.
+   */
+  public static function saveNotices(bool $settingsSaved) : array {
+    if (!self::$formsNotSaved) {
+      return $settingsSaved
+        ? [['avacy_settings', 'settings_saved', __('The changes have been saved successfully.', 'avacy'), 'success']]
+        : [];
+    }
+    $message = $settingsSaved
+      ? __('The cookie banner and preemptive block settings were saved. The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.', 'avacy')
+      : __('The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.', 'avacy');
+    return [['avacy_settings', 'forms_not_saved', $message, 'danger']];
+  }
+
+  /**
+   * Spacchetta il campo JSON della tabella dei form in un array come $_REQUEST (stessi nomi, valori con gli slash).
+   * Null se manca o non e' valido.
+   */
+  public static function formsTableRequest(array $post) : ?array {
+    $raw = $post[self::FORMS_PAYLOAD_FIELD] ?? null;
+    if (!is_string($raw) || $raw === '') {
+      return null;
+    }
+
+    $data = json_decode(wp_unslash($raw), true);
+    if (!is_array($data) || ($data['v'] ?? null) !== 1 || !isset($data['fields']) || !is_array($data['fields'])) {
+      return null;
+    }
+
+    $request = [];
+    foreach ($data['fields'] as $pair) {
+      if (!is_array($pair) || array_keys($pair) !== [0, 1] || !is_string($pair[0]) || !is_string($pair[1])) {
+        return null;
+      }
+      // una coppia alla volta: parse_str trasforma il nome come PHP fa col POST (spazi e punti in _, parentesi quadre)
+      parse_str(rawurlencode($pair[0]) . '=' . rawurlencode($pair[1]), $parsed);
+      $request = array_replace_recursive($request, $parsed);
+    }
+
+    // WordPress aggiunge gli slash a $_REQUEST, e saveForms li toglie come prima
+    return wp_slash($request);
+  }
+
+  /** Salva la tabella dei form da $request (come $_REQUEST). */
+  public static function saveForms(array $forms, array $request) : void {
     // get all id from $forms
     $formValues = [];
 
@@ -575,8 +633,15 @@ class AddAdminInterface
       // Save acceso senza identificativo: di questo form non si salva niente, resta com'era. Gli altri si salvano.
       $enabledName = SendFormsToConsentSolution::enabledOptionName($form->getType(), $id);
       $identifierName = SendFormsToConsentSolution::identifierOptionName($form->getType(), $id);
-      $enabledPosted = isset($_REQUEST[$enabledName]) ? sanitize_text_field(wp_unslash($_REQUEST[$enabledName])) : '';
-      $identifierPosted = isset($_REQUEST[$identifierName]) ? sanitize_text_field(wp_unslash($_REQUEST[$identifierName])) : '';
+
+      // Il menu dell'identificativo arriva sempre, anche vuoto: se manca il form non era nella pagina
+      // (nato dopo l'apertura) e resta com'era.
+      if (!array_key_exists($identifierName, $request)) {
+        continue;
+      }
+
+      $enabledPosted = isset($request[$enabledName]) ? sanitize_text_field(wp_unslash($request[$enabledName])) : '';
+      $identifierPosted = isset($request[$identifierName]) ? sanitize_text_field(wp_unslash($request[$identifierName])) : '';
       if ($enabledPosted === 'on' && ($identifierPosted === '' || $identifierPosted === 'off')) {
         add_settings_error(
           'avacy_settings',
@@ -603,8 +668,8 @@ class AddAdminInterface
       // la casella che accetta ogni caratteristica: una scelta non valida o assente lascia quella salvata
       foreach(ConsentFeatures::active() as $feature) {
         $featureOption = ConsentFeatures::optionName($form->getType(), $id, $feature['key']);
-        if(isset($_REQUEST[$featureOption])) {
-          $featureChoice = sanitize_text_field(wp_unslash($_REQUEST[$featureOption]));
+        if(isset($request[$featureOption])) {
+          $featureChoice = sanitize_text_field(wp_unslash($request[$featureOption]));
           // il predefinito non si scrive se non c'e' gia' una scelta: un form mai toccato resta com'e'
           $isUntouchedDefault = $featureChoice === ConsentFeatures::defaultChoice($feature) && get_option($featureOption) === false;
           if(!$isUntouchedDefault && ConsentFeatures::isValidChoice($featureChoice, $feature, $form->getCheckboxes())) {
@@ -623,8 +688,8 @@ class AddAdminInterface
       // update fields
       // un form senza campi di dati (per esempio un form Avada vuoto) non ha 'fields'
       foreach($value['fields'] ?? [] as $k => $option) {
-        if(isset($_REQUEST[$k])) {
-          $sanitized_value = sanitize_text_field(wp_unslash($_REQUEST[$k]));
+        if(isset($request[$k])) {
+          $sanitized_value = sanitize_text_field(wp_unslash($request[$k]));
 
           // save the field name in the database then update option
           update_option($k, $sanitized_value);
@@ -636,8 +701,8 @@ class AddAdminInterface
       // take the remaining keys in the array to update
       foreach($value as $k => $v) {
         if($k !== 'fields') {
-          if(isset($_REQUEST[$k])) {
-            $sanitized_value = sanitize_text_field(wp_unslash($_REQUEST[$k]));
+          if(isset($request[$k])) {
+            $sanitized_value = sanitize_text_field(wp_unslash($request[$k]));
 
             // save the field name in the database
             update_option($k, $sanitized_value);

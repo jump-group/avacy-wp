@@ -79,6 +79,14 @@ msgstr ""
 msgid "The Access Key has been removed successfully."
 msgstr ""
 
+#: src/AddAdminInterface.php:588
+msgid "The cookie banner and preemptive block settings were saved. The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again."
+msgstr ""
+
+#: src/AddAdminInterface.php:589
+msgid "The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again."
+msgstr ""
+
 #. translators: %s: name of the form.
 #: src/AddAdminInterface.php:585
 #, php-format

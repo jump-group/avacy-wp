@@ -91,6 +91,24 @@ msgstr "L'Access Key è stata salvata."
 msgid "The Access Key has been removed successfully."
 msgstr "L'Access Key è stata rimossa."
 
+#: src/AddAdminInterface.php:588
+msgid ""
+"The cookie banner and preemptive block settings were saved. The forms in the "
+"Consent Archive tab were not saved, because the page did not send them "
+"correctly. Reload the page and try again."
+msgstr ""
+"Le impostazioni del cookie banner e del blocco preventivo sono state salvate. "
+"I moduli della scheda Archivio consensi non sono stati salvati, perché la "
+"pagina non li ha inviati correttamente. Ricarica la pagina e riprova."
+
+#: src/AddAdminInterface.php:589
+msgid ""
+"The forms in the Consent Archive tab were not saved, because the page did not "
+"send them correctly. Reload the page and try again."
+msgstr ""
+"I moduli della scheda Archivio consensi non sono stati salvati, perché la "
+"pagina non li ha inviati correttamente. Ricarica la pagina e riprova."
+
 #. translators: %s: name of the form.
 #: src/AddAdminInterface.php:585
 #, php-format
