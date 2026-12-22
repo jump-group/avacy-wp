@@ -14,6 +14,10 @@ class Form {
     // `key`: l'identita' stabile della casella per le caratteristiche (se manca, il suo nome). Null in `required`: non leggibile.
     private array $checkboxes;
     private string $title;
+    // Da dove si leggono le impostazioni, se diverso dall'id su cui si scrivono (Elementor: chiave vecchia finche' l'istanza non e' salvata).
+    private string $settingsId = '';
+    // Dove sta il form (Elementor: titolo della pagina), per distinguere le copie.
+    private string $location = '';
 
     public function __construct($id, $type, $fields, array $checkboxes = [], $title = '') {
         $this->title = sanitize_text_field((string) $title);
@@ -49,6 +53,22 @@ class Form {
 
     public function getId() : string {
         return $this->id;
+    }
+
+    public function getSettingsId() : string {
+        return $this->settingsId !== '' ? $this->settingsId : $this->id;
+    }
+
+    public function setSettingsId($settingsId) : void {
+        $this->settingsId = sanitize_text_field((string) $settingsId);
+    }
+
+    public function getLocation() : string {
+        return $this->location;
+    }
+
+    public function setLocation($location) : void {
+        $this->location = sanitize_text_field((string) $location);
     }
 
     public function getType() : string {

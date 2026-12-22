@@ -28,8 +28,14 @@ class AddAdminInterface
   // I valori della tabella dei form in un solo campo JSON: PHP scarta in silenzio le variabili oltre max_input_vars
   const FORMS_PAYLOAD_FIELD = 'avacy_forms_payload';
 
+  // Lo script della pagina lo aggiunge per ultimo al POST: se arriva, PHP non ha tagliato niente
+  const POST_END_FIELD = 'avacy_post_end';
+
   // La tabella dei form c'era ma il suo campo JSON no: saveFields non l'ha salvata, AvacyAdminSave lo dice
   private static $formsNotSaved = false;
+
+  // L'esito di requestIsComplete() (null = non ancora calcolato)
+  private static $postComplete = null;
 
   private static function isDenial($result, array $denials) {
     return !empty($result)
@@ -177,6 +183,15 @@ class AddAdminInterface
     if ( !isset($_REQUEST['_wpnonce']) || !wp_verify_nonce( sanitize_text_field($_REQUEST['_wpnonce']), self::SETTINGS_NONCE ) ) {
       die( 'Security check' ); 
     } 
+
+    // POST tagliato da max_input_vars: banner, blocco e Access Key potrebbero mancare. Non si scrive niente.
+    if (!self::requestIsComplete()) {
+      add_settings_error('avacy_settings', 'nothing_saved', __('No changes were saved, because the page did not send all the settings. Reload the page and try again.', 'avacy'), 'danger');
+      set_transient('settings_errors', get_settings_errors(), 30);
+      set_transient('avacy_active_tab', isset($_POST['avacy_active_tab']) ? sanitize_text_field($_POST['avacy_active_tab']) : '', 30);
+      wp_safe_redirect(isset($_POST['redirectToUrl']) ? esc_url(sanitize_text_field($_POST['redirectToUrl'])) : '');
+      exit;
+    }
 
     // Ripuliti appena letti, come i campi qui sotto: lo stesso valore finisce
     // in explode(), nella chiamata al SaaS e nel database.
@@ -559,6 +574,11 @@ class AddAdminInterface
       return;
     }
 
+    // POST tagliato: AvacyAdminSave non salva niente e lo dice
+    if (!self::requestIsComplete()) {
+      return;
+    }
+
     // Senza Access Key la tabella dei form non c'e': un campo assente non vuol dire «spento».
     if (!isset($_REQUEST[self::FORMS_TABLE_FIELD])) {
       return;
@@ -588,6 +608,27 @@ class AddAdminInterface
       ? __('The cookie banner and preemptive block settings were saved. The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.', 'avacy')
       : __('The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.', 'avacy');
     return [['avacy_settings', 'forms_not_saved', $message, 'danger']];
+  }
+
+  /**
+   * Il POST e' arrivato intero? Oltre max_input_vars PHP scarta in silenzio le ultime variabili.
+   * La sentinella dello script basta; senza (pagina aperta con lo script di prima) si contano le coppie del corpo.
+   * Corpo non leggibile (multipart): non si sa, quindi no.
+   */
+  public static function postIsComplete(array $post, string $rawBody, int $maxVars) : bool {
+    if (isset($post[self::POST_END_FIELD])) {
+      return true;
+    }
+    // PHP conta ogni coppia separata da &, anche vuota
+    return $rawBody !== '' && substr_count($rawBody, '&') + 1 <= $maxVars;
+  }
+
+  // postIsComplete() sulla richiesta in corso, calcolato una volta: serve a saveFields e ad AvacyAdminSave
+  private static function requestIsComplete() : bool {
+    if (self::$postComplete === null) {
+      self::$postComplete = self::postIsComplete($_POST, (string) file_get_contents('php://input'), (int) ini_get('max_input_vars'));
+    }
+    return self::$postComplete;
   }
 
   /**
@@ -647,7 +688,7 @@ class AddAdminInterface
           'avacy_settings',
           'form_not_saved_' . $type . '_' . $id,
           /* translators: %s: name of the form. */
-          sprintf(__('Form "%s" was not saved: choose the user identifier field.', 'avacy'), $form->getName()),
+          sprintf(__('Form "%s" was not saved: choose the user identifier field.', 'avacy'), self::formLabel($form)),
           'danger'
         );
         continue;
@@ -668,13 +709,21 @@ class AddAdminInterface
       // la casella che accetta ogni caratteristica: una scelta non valida o assente lascia quella salvata
       foreach(ConsentFeatures::active() as $feature) {
         $featureOption = ConsentFeatures::optionName($form->getType(), $id, $feature['key']);
+        // istanza che eredita: la scelta salvata e' quella della chiave vecchia
+        $savedChoice = get_option(ConsentFeatures::optionName($form->getType(), $form->getSettingsId(), $feature['key']));
+        $written = false;
         if(isset($request[$featureOption])) {
           $featureChoice = sanitize_text_field(wp_unslash($request[$featureOption]));
           // il predefinito non si scrive se non c'e' gia' una scelta: un form mai toccato resta com'e'
-          $isUntouchedDefault = $featureChoice === ConsentFeatures::defaultChoice($feature) && get_option($featureOption) === false;
+          $isUntouchedDefault = $featureChoice === ConsentFeatures::defaultChoice($feature) && $savedChoice === false;
           if(!$isUntouchedDefault && ConsentFeatures::isValidChoice($featureChoice, $feature, $form->getCheckboxes())) {
             update_option($featureOption, $featureChoice);
+            $written = true;
           }
+        }
+        // istanza che eredita: senza una scelta valida (il menu azzera quella su una casella sparita) si copia quella ereditata
+        if(!$written && $form->getSettingsId() !== $id && is_string($savedChoice)) {
+          update_option($featureOption, $savedChoice);
         }
       }
 
@@ -716,7 +765,7 @@ class AddAdminInterface
 
   // L'identificativo salvato che non c'e' piu' tra i campi del form (rinominato o cancellato nel suo builder).
   public static function hasMissingIdentifier(Form $form) : bool {
-    $saved = get_option(SendFormsToConsentSolution::identifierOptionName($form->getType(), $form->getId()));
+    $saved = get_option(SendFormsToConsentSolution::identifierOptionName($form->getType(), $form->getSettingsId()));
     if (!is_string($saved) || $saved === '' || $saved === 'off') {
       return false;
     }
@@ -725,8 +774,8 @@ class AddAdminInterface
     return !in_array(str_replace(' ', '_', $saved), $names, true);
   }
 
-  // Un solo avviso, solo nella pagina Avacy: i form con una casella incoerente con la caratteristica scelta
-  // o con l'identificativo che non esiste piu'.
+  // Gli avvisi, solo nella pagina Avacy: i form con una casella incoerente con la caratteristica scelta
+  // o con l'identificativo che non esiste piu', e le copie Elementor nuove da configurare.
   // Informativo: non blocca niente.
   public static function formsNotice() {
     $screen = get_current_screen();
@@ -734,25 +783,42 @@ class AddAdminInterface
       return;
     }
 
+    $forms = self::detectAllForms();
     $items = [];
-    foreach (self::detectAllForms() as $form) {
+    foreach ($forms as $form) {
       $labels = array_unique(array_column(ConsentFeatures::warnings($form), 'label'));
       if (self::hasMissingIdentifier($form)) {
         $labels[] = __('User identification field', 'avacy');
       }
       if (!empty($labels)) {
-        $type = str_replace(' ', '_', $form->getType());
-        $items[] = '<li><a href="' . esc_url('#avacy-form-' . $type . '_' . $form->getId()) . '" class="AvacyNoticeLink">'
-          . esc_html($form->getName()) . '</a> (' . esc_html(implode(', ', $labels)) . ')</li>';
+        $items[] = '<li>' . self::formLink($form) . ' (' . esc_html(implode(', ', $labels)) . ')</li>';
       }
     }
-    if (empty($items)) {
-      return;
+    if (!empty($items)) {
+      echo '<div class="notice notice-warning"><p><strong>'
+        . esc_html__('Avacy: some forms need your attention.', 'avacy')
+        . '</strong></p><ul>' . implode('', $items) . '</ul></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- items escaped above
     }
 
-    echo '<div class="notice notice-warning"><p><strong>'
-      . esc_html__('Avacy: some forms need your attention.', 'avacy')
-      . '</strong></p><ul>' . implode('', $items) . '</ul></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- items escaped above
+    // Le copie Elementor nate dopo l'aggiornamento partono spente: si segnalano se il form e' acceso altrove.
+    $copies = array_map(function($form) { return '<li>' . self::formLink($form) . '</li>'; }, ElementorForms::newCopiesToConfigure($forms));
+    if (!empty($copies)) {
+      echo '<div class="notice notice-warning"><p><strong>'
+        . esc_html__('Avacy: new forms to configure.', 'avacy')
+        . '</strong></p><ul>' . implode('', $copies) . '</ul></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- items escaped in formLink
+    }
+  }
+
+  // Il nome del form e, se c'e', dove sta (Elementor: la pagina), per distinguere le copie.
+  private static function formLabel(Form $form) : string {
+    return $form->getName() . ($form->getLocation() !== '' ? ' · ' . $form->getLocation() : '');
+  }
+
+  // Il collegamento alla riga del form nella tabella.
+  private static function formLink(Form $form) : string {
+    $type = str_replace(' ', '_', $form->getType());
+    return '<a href="' . esc_url('#avacy-form-' . $type . '_' . $form->getId()) . '" class="AvacyNoticeLink">'
+      . esc_html(self::formLabel($form)) . '</a>';
   }
 
   public static function addMenuPage() {

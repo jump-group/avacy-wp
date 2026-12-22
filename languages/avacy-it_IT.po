@@ -91,6 +91,14 @@ msgstr "L'Access Key è stata salvata."
 msgid "The Access Key has been removed successfully."
 msgstr "L'Access Key è stata rimossa."
 
+#: src/AddAdminInterface.php:189
+msgid ""
+"No changes were saved, because the page did not send all the settings. "
+"Reload the page and try again."
+msgstr ""
+"Nessuna modifica è stata salvata, perché la pagina non ha inviato tutte le "
+"impostazioni. Ricarica la pagina e riprova."
+
 #: src/AddAdminInterface.php:588
 msgid ""
 "The cookie banner and preemptive block settings were saved. The forms in the "
@@ -124,6 +132,10 @@ msgstr "Campo di identificazione utente"
 #: src/AddAdminInterface.php:689
 msgid "Avacy: some forms need your attention."
 msgstr "Avacy: alcuni moduli richiedono la tua attenzione."
+
+#: src/AddAdminInterface.php:760
+msgid "Avacy: new forms to configure."
+msgstr "Avacy: nuovi moduli da configurare."
 
 #: src/ConsentFeatures.php:28
 msgid "Privacy policy"

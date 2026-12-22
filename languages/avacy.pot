@@ -79,6 +79,10 @@ msgstr ""
 msgid "The Access Key has been removed successfully."
 msgstr ""
 
+#: src/AddAdminInterface.php:189
+msgid "No changes were saved, because the page did not send all the settings. Reload the page and try again."
+msgstr ""
+
 #: src/AddAdminInterface.php:588
 msgid "The cookie banner and preemptive block settings were saved. The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again."
 msgstr ""
@@ -100,6 +104,10 @@ msgstr ""
 
 #: src/AddAdminInterface.php:689
 msgid "Avacy: some forms need your attention."
+msgstr ""
+
+#: src/AddAdminInterface.php:760
+msgid "Avacy: new forms to configure."
 msgstr ""
 
 #: src/ConsentFeatures.php:28

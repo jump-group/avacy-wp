@@ -18,6 +18,13 @@ namespace {
     function wp_slash($value) { return is_array($value) ? array_map('wp_slash', $value) : (is_string($value) ? addslashes($value) : $value); }
     function current_user_can($cap) { return true; }
     function wp_verify_nonce($nonce, $action) { return $nonce === 'nonce-ok' ? 1 : false; }
+    // AvacyAdminSave: il redirect interrompe il test prima dell'exit
+    class T_Redirect extends \Exception {}
+    function set_transient($name, $value, $ttl = 0) { $GLOBALS['t']['transients'][$name] = $value; return true; }
+    function get_settings_errors() { return $GLOBALS['t']['errors']; }
+    function esc_url($url) { return $url; }
+    function wp_safe_redirect($url) { $GLOBALS['t']['redirect'] = $url; throw new T_Redirect(); }
+    function wp_remote_get($url) { $GLOBALS['t']['http'][] = $url; return []; }
     require __DIR__ . '/../../src/Form.php';
     require __DIR__ . '/../../src/ConsentFeatures.php';
     require __DIR__ . '/../../src/SendFormsToConsentSolution.php';
@@ -79,10 +86,17 @@ namespace Jumpgroup\Avacy\Tests {
         $p->setAccessible(true);
         $p->setValue(null, $value);
     }
+    // l'esito di requestIsComplete() per la prossima richiesta (in CLI php://input e' vuoto)
+    function setPostComplete(?bool $value) : void {
+        $p = new \ReflectionProperty(A::class, 'postComplete');
+        $p->setAccessible(true);
+        $p->setValue(null, $value);
+    }
     // saveFields() con un POST costruito: $_REQUEST = $_POST, come admin-post.php.
     // Torna gli avvisi che AvacyAdminSave mostrerebbe con banner e blocco salvati.
-    function runSaveFields(array $post) : array {
+    function runSaveFields(array $post, bool $complete = true) : array {
         setFormsNotSaved(false);
+        setPostComplete($complete);
         $_POST = $post;
         $_REQUEST = $post;
         A::saveFields();
@@ -233,6 +247,52 @@ namespace Jumpgroup\Avacy\Tests {
         'The cookie banner and preemptive block settings were saved. The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.']]);
     check('form non salvati, resto non salvato: il rosso dei soli form', $texts(false), [['forms_not_saved', 'danger',
         'The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.']]);
+
+    // 8. POST tagliato da max_input_vars (follow-up della #1556): si riconosce dalla sentinella o contando le coppie
+    $body = function(int $pairs) { return implode('&', array_map(function($i) { return "v$i=1"; }, range(1, $pairs))); };
+    check('sentinella arrivata: intero anche con il corpo lungo', A::postIsComplete([A::POST_END_FIELD => '1'], $body(5000), 1000), true);
+    check('script di prima, coppie sotto il limite: intero', A::postIsComplete([], $body(999), 1000), true);
+    check('script di prima, coppie al limite: intero', A::postIsComplete([], $body(1000), 1000), true);
+    check('script di prima, coppie oltre il limite: tagliato', A::postIsComplete([], $body(1001), 1000), false);
+    check('coppie vuote contate come fa PHP', A::postIsComplete([], 'a=1&&b=2', 2), false);
+    check('corpo non leggibile (multipart) senza sentinella: non si sa, quindi no', A::postIsComplete(['a' => '1'], '', 1000), false);
+
+    // saveFields con il POST tagliato: nessun form toccato, nemmeno col pacchetto, e nessun avviso dei form
+    // (l'avviso unico lo da' AvacyAdminSave)
+    setForms($forms);
+    t_reset($saved);
+    $notices = runSaveFields(base() + payloadPost($all), false);
+    check('POST tagliato: saveFields non scrive', $GLOBALS['t']['writes'], []);
+    check('POST tagliato: nessun avviso dei form', $notices, ['settings_saved' => 'success']);
+
+    // AvacyAdminSave con il POST tagliato: niente banner, blocco, Access Key, credenziali; nessuna chiamata al SaaS
+    $runSave = function(array $post, bool $complete) {
+        setFormsNotSaved(false);
+        setPostComplete($complete);
+        $_POST = $post;
+        $_REQUEST = $post;
+        try {
+            A::AvacyAdminSave();
+        } catch (\T_Redirect $e) {
+        }
+    };
+    $page = base() + [
+        'avacy_webspace_key' => 'team|11111111-1111-1111-1111-111111111111',
+        'avacy_tenant' => 'team',
+        'redirectToUrl' => 'http://example.test/wp-admin/admin.php?page=avacy-plugin-settings',
+        'avacy_active_tab' => 'consent-archive',
+    ];
+    $before = ['avacy_show_banner' => 'on', 'avacy_enable_preemptive_block' => 'on', 'avacy_api_token' => 'tok'];
+    t_reset($before);
+    $runSave($page, false); // banner, blocco e Access Key oltre il taglio: non arrivati
+    check('AvacyAdminSave, POST tagliato: nessuna scrittura', $GLOBALS['t']['writes'], []);
+    check('AvacyAdminSave, POST tagliato: opzioni com\'erano', $GLOBALS['t']['options'], $before);
+    check('AvacyAdminSave, POST tagliato: nessuna chiamata al SaaS', $GLOBALS['t']['http'] ?? [], []);
+    check('AvacyAdminSave, POST tagliato: un solo avviso, rosso', $GLOBALS['t']['errors'], ['nothing_saved']);
+    check('AvacyAdminSave, POST tagliato: torna alla pagina e alla scheda', [$GLOBALS['t']['redirect'], $GLOBALS['t']['transients']['avacy_active_tab']],
+        ['http://example.test/wp-admin/admin.php?page=avacy-plugin-settings', 'consent-archive']);
+
+    setPostComplete(null);
 
     echo $failures === 0 ? "✔ $count controlli\n" : "✘ $failures su $count controlli falliti\n";
     exit($failures === 0 ? 0 : 1);

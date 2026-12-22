@@ -228,10 +228,10 @@ class ConsentFeatures
     {
         $warnings = [];
         foreach (self::active() as $feature) {
-            if ($feature['key'] === 'tracking_pixel' && self::pixelSharesField($form->getType(), $form->getId())) {
+            if ($feature['key'] === 'tracking_pixel' && self::pixelSharesField($form->getType(), $form->getSettingsId())) {
                 $warnings[] = ['key' => $feature['key'], 'label' => $feature['label'], 'text' => self::pixelText()];
             }
-            $choice = self::choice($form->getType(), $form->getId(), $feature);
+            $choice = self::choice($form->getType(), $form->getSettingsId(), $feature);
             if (self::isMissingField($choice, $form->getCheckboxes())) {
                 $warnings[] = ['key' => $feature['key'], 'label' => $feature['label'], 'text' => self::missingText()];
                 continue;
