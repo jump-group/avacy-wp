@@ -267,15 +267,17 @@
                                     <?php
                                     $form_type = $form->getType();
                                     $type = strtolower(str_replace(' ', '_', $form_type));
+                                    // $id per i nomi (si salva li'), $readId per i valori mostrati (Elementor: chiave vecchia finche' l'istanza non e' salvata)
                                     $id = $form->getId();
+                                    $readId = $form->getSettingsId();
                                     $enabledOption = SendFormsToConsentSolution::enabledOptionName($form_type, $id);
-                                    $enabled = SendFormsToConsentSolution::isEnabled($form_type, $id) ? 'checked' : '';
+                                    $enabled = SendFormsToConsentSolution::isEnabled($form_type, $readId) ? 'checked' : '';
                                     ?>
                                 <tbody class="AvacyForms__Group" id="avacy-form-<?php echo esc_attr($type) ?>_<?php echo esc_attr($id) ?>" data-form-id="avacy_<?php echo esc_attr($type) ?>_<?php echo esc_attr($id) ?>">
                                     <tr class="AvacyForms__Row">
                                         <td class="AvacyForms__Form">
                                             <span class="AvacyForms__Title"><?php echo esc_html($form->getName()); ?></span>
-                                            <span class="AvacyForms__Meta"><?php echo esc_html($form->getTypeLabel()); ?> · ID <?php echo esc_html($id); ?></span>
+                                            <span class="AvacyForms__Meta"><?php echo esc_html($form->getTypeLabel()); ?><?php echo $form->getLocation() !== '' ? ' · ' . esc_html($form->getLocation()) : ''; ?> · ID <?php echo esc_html($id); ?></span>
                                             <?php if ($form->getTypeLabel() === 'WooCommerce Checkout Form') : ?>
                                                 <?php foreach (WooCommerceCheckoutForm::panelNotices() as $wooNotice) : ?>
                                                     <div class="AvacyFeatureWarning AvacyFeatureWarning--Woo"><?php echo esc_html($wooNotice) ?></div>
@@ -294,7 +296,7 @@
                                             <div class="AvacyData">
                                                 <div class="AvacyData__Identifier">
                                                     <div class="AvacyForms__Label"><?php echo esc_html__('User identification field', 'avacy')?></div>
-                                                    <sl-select name="avacy_<?php echo esc_attr($type) ?>_<?php echo esc_attr($id) ?>_form_user_identifier" id="<?php echo esc_attr($type)  ?>_<?php echo esc_attr($id) ?>_form_user_identifier" value="<?php echo esc_attr(str_replace(' ', '_', (string) get_option('avacy_' . esc_attr($type)  . '_' . esc_attr($id)  . '_form_user_identifier')))?>" size="small" placeholder="Select an option" hoist>
+                                                    <sl-select name="avacy_<?php echo esc_attr($type) ?>_<?php echo esc_attr($id) ?>_form_user_identifier" id="<?php echo esc_attr($type)  ?>_<?php echo esc_attr($id) ?>_form_user_identifier" value="<?php echo esc_attr(str_replace(' ', '_', (string) get_option(SendFormsToConsentSolution::identifierOptionName($form_type, $readId))))?>" size="small" placeholder="Select an option" hoist>
                                                         <?php foreach ($form->getFields() as $key => $field) : ?>
                                                             <sl-option name="avacy_form_option_<?php echo esc_attr($key)?>_<?php echo esc_attr($field['type'])?>_<?php echo esc_attr($id) ?>" value="<?php echo esc_attr(str_replace(' ', '_', $field['name']))?>"><?php echo esc_attr($field['name'])?></sl-option>
                                                         <?php endforeach; ?>
@@ -309,7 +311,7 @@
                                                         <?php foreach ($form->getFields() as $field) : ?>
                                                             <?php // lo stesso nome dell'opzione di saveFields: PHP trasforma gli spazi dei nomi inviati in trattini bassi ?>
                                                             <?php $fieldOption = 'avacy_form_field_' . $field['type'] . '_' . $id . '_' . str_replace(' ', '_', $field['name']); ?>
-                                                            <?php $checked = get_option($fieldOption) === 'on' ? 'checked' : '';?>
+                                                            <?php $checked = get_option('avacy_form_field_' . $field['type'] . '_' . $readId . '_' . str_replace(' ', '_', $field['name'])) === 'on' ? 'checked' : '';?>
                                                             <sl-checkbox size="small" name="<?php echo esc_attr($fieldOption) ?>" <?php echo esc_attr($checked) ?>><?php echo esc_attr($field['name'])?></sl-checkbox>
                                                         <?php endforeach; ?>
                                                     </div>
@@ -326,7 +328,7 @@
                                             <?php
                                                 // Quale casella (o l'invio) accetta questa caratteristica. L'avviso e' solo informativo.
                                                 $featureOption = ConsentFeatures::optionName($form_type, $id, $feature['key']);
-                                                $featureChoice = ConsentFeatures::choice($form_type, $id, $feature);
+                                                $featureChoice = ConsentFeatures::choice($form_type, $readId, $feature);
                                                 $featureWarning = '';
                                                 if (ConsentFeatures::isMissingField($featureChoice, $form->getCheckboxes())) {
                                                     $featureWarning = ConsentFeatures::missingText();
@@ -350,7 +352,7 @@
                                                     data-text-required-box="<?php echo esc_attr(ConsentFeatures::mismatchText('required_box')) ?>"
                                                     <?php echo $featureWarning === '' ? 'hidden' : '' ?>><?php echo esc_html($featureWarning) ?></div>
                                                 <?php if ($feature['key'] === 'tracking_pixel') : ?>
-                                                    <div class="AvacyFeatureWarning AvacyFeatureWarning--Pixel" <?php echo ConsentFeatures::pixelSharesField($form_type, $id) ? '' : 'hidden' ?>><?php echo esc_html(ConsentFeatures::pixelText()) ?></div>
+                                                    <div class="AvacyFeatureWarning AvacyFeatureWarning--Pixel" <?php echo ConsentFeatures::pixelSharesField($form_type, $readId) ? '' : 'hidden' ?>><?php echo esc_html(ConsentFeatures::pixelText()) ?></div>
                                                 <?php endif; ?>
                                             </div>
                                         <?php endforeach; ?>

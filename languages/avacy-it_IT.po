@@ -125,6 +125,10 @@ msgstr "Campo di identificazione utente"
 msgid "Avacy: some forms need your attention."
 msgstr "Avacy: alcuni moduli richiedono la tua attenzione."
 
+#: src/AddAdminInterface.php:760
+msgid "Avacy: new forms to configure."
+msgstr "Avacy: nuovi moduli da configurare."
+
 #: src/ConsentFeatures.php:28
 msgid "Privacy policy"
 msgstr "Privacy policy"

@@ -647,7 +647,7 @@ class AddAdminInterface
           'avacy_settings',
           'form_not_saved_' . $type . '_' . $id,
           /* translators: %s: name of the form. */
-          sprintf(__('Form "%s" was not saved: choose the user identifier field.', 'avacy'), $form->getName()),
+          sprintf(__('Form "%s" was not saved: choose the user identifier field.', 'avacy'), self::formLabel($form)),
           'danger'
         );
         continue;
@@ -668,13 +668,21 @@ class AddAdminInterface
       // la casella che accetta ogni caratteristica: una scelta non valida o assente lascia quella salvata
       foreach(ConsentFeatures::active() as $feature) {
         $featureOption = ConsentFeatures::optionName($form->getType(), $id, $feature['key']);
+        // istanza che eredita: la scelta salvata e' quella della chiave vecchia
+        $savedChoice = get_option(ConsentFeatures::optionName($form->getType(), $form->getSettingsId(), $feature['key']));
+        $written = false;
         if(isset($request[$featureOption])) {
           $featureChoice = sanitize_text_field(wp_unslash($request[$featureOption]));
           // il predefinito non si scrive se non c'e' gia' una scelta: un form mai toccato resta com'e'
-          $isUntouchedDefault = $featureChoice === ConsentFeatures::defaultChoice($feature) && get_option($featureOption) === false;
+          $isUntouchedDefault = $featureChoice === ConsentFeatures::defaultChoice($feature) && $savedChoice === false;
           if(!$isUntouchedDefault && ConsentFeatures::isValidChoice($featureChoice, $feature, $form->getCheckboxes())) {
             update_option($featureOption, $featureChoice);
+            $written = true;
           }
+        }
+        // istanza che eredita: senza una scelta valida (il menu azzera quella su una casella sparita) si copia quella ereditata
+        if(!$written && $form->getSettingsId() !== $id && is_string($savedChoice)) {
+          update_option($featureOption, $savedChoice);
         }
       }
 
@@ -716,7 +724,7 @@ class AddAdminInterface
 
   // L'identificativo salvato che non c'e' piu' tra i campi del form (rinominato o cancellato nel suo builder).
   public static function hasMissingIdentifier(Form $form) : bool {
-    $saved = get_option(SendFormsToConsentSolution::identifierOptionName($form->getType(), $form->getId()));
+    $saved = get_option(SendFormsToConsentSolution::identifierOptionName($form->getType(), $form->getSettingsId()));
     if (!is_string($saved) || $saved === '' || $saved === 'off') {
       return false;
     }
@@ -725,8 +733,8 @@ class AddAdminInterface
     return !in_array(str_replace(' ', '_', $saved), $names, true);
   }
 
-  // Un solo avviso, solo nella pagina Avacy: i form con una casella incoerente con la caratteristica scelta
-  // o con l'identificativo che non esiste piu'.
+  // Gli avvisi, solo nella pagina Avacy: i form con una casella incoerente con la caratteristica scelta
+  // o con l'identificativo che non esiste piu', e le copie Elementor nuove da configurare.
   // Informativo: non blocca niente.
   public static function formsNotice() {
     $screen = get_current_screen();
@@ -734,25 +742,42 @@ class AddAdminInterface
       return;
     }
 
+    $forms = self::detectAllForms();
     $items = [];
-    foreach (self::detectAllForms() as $form) {
+    foreach ($forms as $form) {
       $labels = array_unique(array_column(ConsentFeatures::warnings($form), 'label'));
       if (self::hasMissingIdentifier($form)) {
         $labels[] = __('User identification field', 'avacy');
       }
       if (!empty($labels)) {
-        $type = str_replace(' ', '_', $form->getType());
-        $items[] = '<li><a href="' . esc_url('#avacy-form-' . $type . '_' . $form->getId()) . '" class="AvacyNoticeLink">'
-          . esc_html($form->getName()) . '</a> (' . esc_html(implode(', ', $labels)) . ')</li>';
+        $items[] = '<li>' . self::formLink($form) . ' (' . esc_html(implode(', ', $labels)) . ')</li>';
       }
     }
-    if (empty($items)) {
-      return;
+    if (!empty($items)) {
+      echo '<div class="notice notice-warning"><p><strong>'
+        . esc_html__('Avacy: some forms need your attention.', 'avacy')
+        . '</strong></p><ul>' . implode('', $items) . '</ul></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- items escaped above
     }
 
-    echo '<div class="notice notice-warning"><p><strong>'
-      . esc_html__('Avacy: some forms need your attention.', 'avacy')
-      . '</strong></p><ul>' . implode('', $items) . '</ul></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- items escaped above
+    // Le copie Elementor nate dopo l'aggiornamento partono spente: si segnalano se il form e' acceso altrove.
+    $copies = array_map(function($form) { return '<li>' . self::formLink($form) . '</li>'; }, ElementorForms::newCopiesToConfigure($forms));
+    if (!empty($copies)) {
+      echo '<div class="notice notice-warning"><p><strong>'
+        . esc_html__('Avacy: new forms to configure.', 'avacy')
+        . '</strong></p><ul>' . implode('', $copies) . '</ul></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- items escaped in formLink
+    }
+  }
+
+  // Il nome del form e, se c'e', dove sta (Elementor: la pagina), per distinguere le copie.
+  private static function formLabel(Form $form) : string {
+    return $form->getName() . ($form->getLocation() !== '' ? ' · ' . $form->getLocation() : '');
+  }
+
+  // Il collegamento alla riga del form nella tabella.
+  private static function formLink(Form $form) : string {
+    $type = str_replace(' ', '_', $form->getType());
+    return '<a href="' . esc_url('#avacy-form-' . $type . '_' . $form->getId()) . '" class="AvacyNoticeLink">'
+      . esc_html(self::formLabel($form)) . '</a>';
   }
 
   public static function addMenuPage() {

@@ -102,6 +102,10 @@ msgstr ""
 msgid "Avacy: some forms need your attention."
 msgstr ""
 
+#: src/AddAdminInterface.php:760
+msgid "Avacy: new forms to configure."
+msgstr ""
+
 #: src/ConsentFeatures.php:28
 msgid "Privacy policy"
 msgstr ""
