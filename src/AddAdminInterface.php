@@ -28,8 +28,14 @@ class AddAdminInterface
   // I valori della tabella dei form in un solo campo JSON: PHP scarta in silenzio le variabili oltre max_input_vars
   const FORMS_PAYLOAD_FIELD = 'avacy_forms_payload';
 
+  // Lo script della pagina lo aggiunge per ultimo al POST: se arriva, PHP non ha tagliato niente
+  const POST_END_FIELD = 'avacy_post_end';
+
   // La tabella dei form c'era ma il suo campo JSON no: saveFields non l'ha salvata, AvacyAdminSave lo dice
   private static $formsNotSaved = false;
+
+  // L'esito di requestIsComplete() (null = non ancora calcolato)
+  private static $postComplete = null;
 
   private static function isDenial($result, array $denials) {
     return !empty($result)
@@ -177,6 +183,15 @@ class AddAdminInterface
     if ( !isset($_REQUEST['_wpnonce']) || !wp_verify_nonce( sanitize_text_field($_REQUEST['_wpnonce']), self::SETTINGS_NONCE ) ) {
       die( 'Security check' ); 
     } 
+
+    // POST tagliato da max_input_vars: banner, blocco e Access Key potrebbero mancare. Non si scrive niente.
+    if (!self::requestIsComplete()) {
+      add_settings_error('avacy_settings', 'nothing_saved', __('No changes were saved, because the page did not send all the settings. Reload the page and try again.', 'avacy'), 'danger');
+      set_transient('settings_errors', get_settings_errors(), 30);
+      set_transient('avacy_active_tab', isset($_POST['avacy_active_tab']) ? sanitize_text_field($_POST['avacy_active_tab']) : '', 30);
+      wp_safe_redirect(isset($_POST['redirectToUrl']) ? esc_url(sanitize_text_field($_POST['redirectToUrl'])) : '');
+      exit;
+    }
 
     // Ripuliti appena letti, come i campi qui sotto: lo stesso valore finisce
     // in explode(), nella chiamata al SaaS e nel database.
@@ -559,6 +574,11 @@ class AddAdminInterface
       return;
     }
 
+    // POST tagliato: AvacyAdminSave non salva niente e lo dice
+    if (!self::requestIsComplete()) {
+      return;
+    }
+
     // Senza Access Key la tabella dei form non c'e': un campo assente non vuol dire «spento».
     if (!isset($_REQUEST[self::FORMS_TABLE_FIELD])) {
       return;
@@ -588,6 +608,27 @@ class AddAdminInterface
       ? __('The cookie banner and preemptive block settings were saved. The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.', 'avacy')
       : __('The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.', 'avacy');
     return [['avacy_settings', 'forms_not_saved', $message, 'danger']];
+  }
+
+  /**
+   * Il POST e' arrivato intero? Oltre max_input_vars PHP scarta in silenzio le ultime variabili.
+   * La sentinella dello script basta; senza (pagina aperta con lo script di prima) si contano le coppie del corpo.
+   * Corpo non leggibile (multipart): non si sa, quindi no.
+   */
+  public static function postIsComplete(array $post, string $rawBody, int $maxVars) : bool {
+    if (isset($post[self::POST_END_FIELD])) {
+      return true;
+    }
+    // PHP conta ogni coppia separata da &, anche vuota
+    return $rawBody !== '' && substr_count($rawBody, '&') + 1 <= $maxVars;
+  }
+
+  // postIsComplete() sulla richiesta in corso, calcolato una volta: serve a saveFields e ad AvacyAdminSave
+  private static function requestIsComplete() : bool {
+    if (self::$postComplete === null) {
+      self::$postComplete = self::postIsComplete($_POST, (string) file_get_contents('php://input'), (int) ini_get('max_input_vars'));
+    }
+    return self::$postComplete;
   }
 
   /**

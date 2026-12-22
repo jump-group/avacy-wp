@@ -837,6 +837,7 @@ test.describe('Campo identificativo', () => {
     // nessun campo della tabella fuori dal pacchetto: il POST resta corto con qualsiasi numero di form
     expect([...body.keys()].filter((k) => k.startsWith('avacy_html_forms_') || k.startsWith('avacy_form_field_'))).toEqual([]);
     expect([...body.keys()].length).toBeLessThan(20);
+    expect([...body.keys()].pop()).toBe('avacy_post_end'); // sempre l'ultimo campo
 
     await expect(page.locator('sl-alert[variant=success]')).toContainText('The changes have been saved successfully.');
     await expect(page.locator('sl-alert[variant=danger]')).toHaveCount(0);
@@ -857,21 +858,144 @@ test.describe('Campo identificativo', () => {
       await route.fulfill({ contentType: 'application/javascript', body: js.replace('const json = JSON.stringify', 'throw new Error("rotto"); const json = JSON.stringify') });
     });
     await openArchive(page);
-    await page.evaluate(() => {
-      (document.querySelector('sl-checkbox[name=avacy_show_banner]') as any).checked = false;
-      (document.querySelector('form#avacy-form') as HTMLFormElement).submit();
-    });
+    const [req] = await Promise.all([
+      page.waitForRequest((r) => r.url().includes('admin-post.php') && r.method() === 'POST'),
+      page.evaluate(() => {
+        (document.querySelector('sl-checkbox[name=avacy_show_banner]') as any).checked = false;
+        (document.querySelector('form#avacy-form') as HTMLFormElement).submit();
+      }),
+    ]);
     await page.waitForURL(/page=avacy-plugin-settings/);
     await page.waitForSelector('.wrap:not(.hide)');
+    // i campi della tabella non partono sciolti (allungherebbero il POST); la sentinella chiude il POST
+    const keys = [...new URLSearchParams(req.postData() ?? '').keys()];
+    expect(keys.filter((k) => k.startsWith('avacy_html_forms_') || k.startsWith('avacy_form_field_'))).toEqual([]);
+    expect(keys).not.toContain('avacy_forms_payload');
+    expect(keys[keys.length - 1]).toBe('avacy_post_end');
 
     // un solo avviso, rosso, che dice tutte e due le cose: niente «modifiche salvate» in verde
     await expect(page.locator('sl-alert[variant=danger]')).toHaveCount(1);
     await expect(page.locator('sl-alert[variant=danger]')).toContainText('The cookie banner and preemptive block settings were saved. The forms in the Consent Archive tab were not saved, because the page did not send them correctly. Reload the page and try again.');
     await expect(page.locator('sl-alert[variant=success]')).toHaveCount(0);
     const st = await state(request);
-    expect(st.formSwitches[switchOf(a)]).toBe('on'); // com'era, anche se nel POST i campi singoli ci sono
+    expect(st.formSwitches[switchOf(a)]).toBe('on'); // com'era
     expect(st.showBanner).toBe(''); // il resto della pagina si salva
     await call(request, '/avacy-test-api/set', { avacy_show_banner: 'on' });
+  });
+
+  // Follow-up della #1556: un POST tagliato da max_input_vars non deve cambiare niente in silenzio.
+  // Lo script di prima della #1556 e' questo senza il listener formdata.
+  async function oldScript(page: Page) {
+    await page.route('**/styles/avacy-dashboard.js*', async (route) => {
+      const js = await (await route.fetch()).text();
+      await route.fulfill({ contentType: 'application/javascript', body: js.replace('"formdata"', '"avacy-old-script"') });
+    });
+  }
+  // 1000 campi nativi in fondo al form. Nel POST i campi nativi vengono prima di tutti quelli di Shoelace:
+  // nonce e action restano, banner, blocco e Access Key finiscono oltre il taglio. Su un sito con tanti form
+  // succede quando i loro componenti si caricano prima di quelli del banner (l'ordine cambia a ogni caricamento).
+  async function padForm(page: Page) {
+    await page.evaluate(() => {
+      const form = document.querySelector('form#avacy-form') as HTMLFormElement;
+      for (let i = 0; i < 1000; i++) {
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = `pad_${i}`;
+        form.append(input);
+      }
+    });
+  }
+  async function saveAndWait(page: Page) {
+    // la pagina che arriva dopo il salvataggio: la dashboard col redirect, o admin-post.php senza
+    const landed = page.waitForResponse((r) => r.request().isNavigationRequest() && (
+      (r.request().method() === 'GET' && r.url().includes('page=avacy-plugin-settings')) ||
+      (r.url().includes('admin-post.php') && r.status() === 200)));
+    const [req] = await Promise.all([
+      page.waitForRequest((r) => r.url().includes('admin-post.php') && r.method() === 'POST'),
+      page.evaluate(() => (document.querySelector('form#avacy-form') as HTMLFormElement).requestSubmit()),
+    ]);
+    const res = await landed;
+    // Playground mostra gli errori a schermo: l'avviso di PHP sul taglio esce prima degli header e blocca il
+    // redirect. In produzione (display_errors spento) il redirect c'e'; qui si apre la pagina a mano.
+    if (res.url().includes('admin-post.php')) {
+      await page.waitForURL(/admin-post\.php/);
+      await page.goto('/wp-admin/admin.php?page=avacy-plugin-settings');
+    }
+    await page.waitForSelector('.wrap:not(.hide)');
+    return [...new URLSearchParams(req.postData() ?? '').keys()];
+  }
+  async function configured(request: APIRequestContext, a: string) {
+    await call(request, '/avacy-test-api/set', {
+      avacy_show_banner: 'on',
+      avacy_enable_preemptive_block: 'on',
+      [switchOf(a)]: 'on',
+      [`avacy_html_forms_${a}_form_user_identifier`]: 'email',
+    });
+  }
+  const NOTHING_SAVED = 'No changes were saved, because the page did not send all the settings. Reload the page and try again.';
+
+  test('script vecchio e POST oltre max_input_vars: niente cambia, un solo avviso rosso', async ({ page, request }) => {
+    await call(request, '/avacy-test-api/reset');
+    await setCredentials(request);
+    const { a } = await twoForms(page);
+    await configured(request, a);
+    await oldScript(page);
+    await openArchive(page);
+    await padForm(page);
+    const keys = await saveAndWait(page);
+    // il POST e' davvero oltre il limite, e banner e blocco stanno dopo il taglio (PHP tiene 1001 variabili)
+    expect(keys.length).toBeGreaterThan(1001);
+    expect(keys.indexOf('avacy_show_banner')).toBeGreaterThan(1001);
+    expect(keys.indexOf('avacy_api_token')).toBeGreaterThan(1001);
+
+    await expect(page.locator('sl-alert[variant=danger]')).toHaveCount(1);
+    await expect(page.locator('sl-alert[variant=danger]')).toContainText(NOTHING_SAVED);
+    await expect(page.locator('sl-alert[variant=success]')).toHaveCount(0);
+    const st = await state(request);
+    expect(st.showBanner).toBe('on');
+    expect(st.preemptiveBlock).toBe('on');
+    expect(st.apiToken).toBe('test-token');
+    expect(st.formSwitches[switchOf(a)]).toBe('on');
+  });
+
+  test('script vecchio su un sito piccolo: come prima, banner e blocco salvati e i form no', async ({ page, request }) => {
+    await call(request, '/avacy-test-api/reset');
+    await setCredentials(request);
+    const { a } = await twoForms(page);
+    await configured(request, a);
+    await oldScript(page);
+    await openArchive(page);
+    await page.evaluate(() => { (document.querySelector('sl-checkbox[name=avacy_show_banner]') as any).checked = false; });
+    const keys = await saveAndWait(page);
+    expect(keys).toContain(switchOf(a)); // i campi della tabella partono sciolti, come prima della #1556
+
+    await expect(page.locator('sl-alert[variant=danger]')).toHaveCount(1);
+    await expect(page.locator('sl-alert[variant=danger]')).toContainText('The cookie banner and preemptive block settings were saved. The forms in the Consent Archive tab were not saved');
+    await expect(page.locator('sl-alert[variant=success]')).toHaveCount(0);
+    const st = await state(request);
+    expect(st.showBanner).toBe(''); // la modifica arriva e si salva
+    expect(st.preemptiveBlock).toBe('on');
+    expect(st.formSwitches[switchOf(a)]).toBe('on');
+  });
+
+  test('script nuovo e POST oltre max_input_vars: niente cambia, un solo avviso rosso', async ({ page, request }) => {
+    await call(request, '/avacy-test-api/reset');
+    await setCredentials(request);
+    const { a } = await twoForms(page);
+    await configured(request, a);
+    await openArchive(page);
+    await padForm(page);
+    const keys = await saveAndWait(page);
+    expect(keys.length).toBeGreaterThan(1001);
+
+    await expect(page.locator('sl-alert[variant=danger]')).toHaveCount(1);
+    await expect(page.locator('sl-alert[variant=danger]')).toContainText(NOTHING_SAVED);
+    await expect(page.locator('sl-alert[variant=success]')).toHaveCount(0);
+    const st = await state(request);
+    expect(st.showBanner).toBe('on');
+    expect(st.preemptiveBlock).toBe('on');
+    expect(st.apiToken).toBe('test-token');
+    expect(st.formSwitches[switchOf(a)]).toBe('on');
   });
 
   test('identificativo salvato che non esiste più: avviso sotto il menu e notice; un identificativo valido non ne ha', async ({ page, request }) => {

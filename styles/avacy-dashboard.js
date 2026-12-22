@@ -154,28 +154,38 @@ function init() {
   // max_input_vars e PHP scarta le ultime in silenzio. Se qualcosa va storto il campo non parte
   // e il server non tocca i form.
   const formsTable = document.querySelector(".AvacyForms");
+  const tableNames = () =>
+    new Set([...formsTable.querySelectorAll("sl-switch[name], sl-checkbox[name], sl-select[name]")].map((el) => el.name));
   form &&
-    formsTable &&
     form.addEventListener("formdata", (event) => {
-      try {
-        // registrato dopo i componenti Shoelace: i loro valori sono gia' nel POST
-        const names = new Set(
-          [...formsTable.querySelectorAll("sl-switch[name], sl-checkbox[name], sl-select[name]")].map((el) => el.name)
-        );
-        const fields = [...event.formData.entries()]
-          .filter(([name]) => names.has(name))
-          .map(([name, value]) => [name, String(value)]);
-        // ogni menu manda sempre il suo valore: se ne manca uno il pacchetto non e' completo
-        const sent = new Set(fields.map(([name]) => name));
-        formsTable.querySelectorAll("sl-select[name]").forEach((select) => {
-          if (!sent.has(select.name)) throw new Error("Avacy: " + select.name + " is missing from the form data");
-        });
-        const json = JSON.stringify({ v: 1, fields });
-        names.forEach((name) => event.formData.delete(name));
-        event.formData.append("avacy_forms_payload", json);
-      } catch (error) {
-        console.error(error);
+      if (formsTable) {
+        try {
+          // registrato dopo i componenti Shoelace: i loro valori sono gia' nel POST
+          const names = tableNames();
+          const fields = [...event.formData.entries()]
+            .filter(([name]) => names.has(name))
+            .map(([name, value]) => [name, String(value)]);
+          // ogni menu manda sempre il suo valore: se ne manca uno il pacchetto non e' completo
+          const sent = new Set(fields.map(([name]) => name));
+          formsTable.querySelectorAll("sl-select[name]").forEach((select) => {
+            if (!sent.has(select.name)) throw new Error("Avacy: " + select.name + " is missing from the form data");
+          });
+          const json = JSON.stringify({ v: 1, fields });
+          names.forEach((name) => event.formData.delete(name));
+          event.formData.append("avacy_forms_payload", json);
+        } catch (error) {
+          console.error(error);
+          // i campi sciolti non servono (il server senza pacchetto non tocca i form) e allungherebbero il POST
+          try {
+            tableNames().forEach((name) => event.formData.delete(name));
+          } catch (e) {
+            console.error(e);
+          }
+        }
       }
+      // per ultimo: se arriva al server, PHP non ha tagliato niente. Vale finche' nessun campo si aggiunge al form
+      // dopo init(): un componente collegato piu' tardi metterebbe il suo valore dopo la sentinella.
+      event.formData.append("avacy_post_end", "1");
     });
 
   tab_group &&
