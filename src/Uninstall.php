@@ -19,6 +19,7 @@ class Uninstall
         Hosts::OPTION_CDN,
         Integrations\WooCommerceCheckoutForm::SINCE_OPTION,
         SaasFeatures::OPTION,
+        PluginVersion::OPTION_SENT,
         // credenziali, Access Key compresa
         'avacy_tenant',
         'avacy_webspace_key',
@@ -32,6 +33,7 @@ class Uninstall
         }
         delete_transient(PreemptiveBlock::LOCK_KEY);
         PreemptiveBlock::clearScheduledRefresh();
+        PluginVersion::clearScheduled();
         // i nuovi tentativi del checkout stanno in Action Scheduler (WooCommerce): senza plugin finirebbero «falliti»
         if (function_exists('as_unschedule_all_actions')) {
             try {

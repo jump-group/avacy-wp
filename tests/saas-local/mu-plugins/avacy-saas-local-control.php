@@ -46,6 +46,22 @@ add_action( 'http_api_debug', function ( $response, $context, $class, $args, $ur
 	avacy_saas_local_log( 'responses.log', ( $args['method'] ?? 'GET' ) . "\t" . $url . "\t" . $status . "\t" . $body );
 }, 10, 5 );
 
+// le chiamate a /wp/validate con gli header della versione del plugin: la prova le conta
+add_action( 'http_api_debug', function ( $response, $context, $class, $args, $url ) {
+	if ( strpos( $url, '/wp/validate/' ) === false ) {
+		return;
+	}
+	$h = $args['headers'] ?? [];
+	$status = is_wp_error( $response ) ? 'error' : wp_remote_retrieve_response_code( $response );
+	avacy_saas_local_log( 'validate.log', wp_json_encode( [
+		'url' => $url,
+		'status' => (string) $status,
+		'version' => $h[ \Jumpgroup\Avacy\PluginVersion::HEADER_VERSION ] ?? null,
+		'site' => $h[ \Jumpgroup\Avacy\PluginVersion::HEADER_SITE_URL ] ?? null,
+		'cron' => wp_doing_cron(),
+	] ) );
+}, 10, 5 );
+
 function avacy_saas_local_post_id( $slug, $type ) {
 	$post = get_page_by_path( $slug, OBJECT, $type );
 	return $post ? $post->ID : 0;
@@ -321,6 +337,39 @@ add_action( 'init', function () {
 			apply_filters( 'awb_form_return_message', [ 'status' => $in['status'] ?? 'success', 'info' => 'form_submitted' ], $form_id, [] );
 		}
 		echo wp_json_encode( [ 'ok' => true ] );
+		exit;
+	}
+
+	// versione del plugin. ?do=state | updated (la versione inviata e' una vecchia, come dopo un aggiornamento)
+	// | run (esegue gli eventi dovuti come wp-cron.php; &all=1 anche quelli futuri, cioe' i nuovi tentativi)
+	if ( strpos( $uri, '/avacy-saas-local/plugin-version' ) !== false ) {
+		$pv = \Jumpgroup\Avacy\PluginVersion::class;
+		$do = sanitize_key( $_GET['do'] ?? 'state' );
+		$ran = 0;
+		if ( $do === 'updated' ) {
+			update_option( $pv::OPTION_SENT, '1.0.0' );
+			wp_clear_scheduled_hook( $pv::CRON_HOOK );
+		}
+		if ( $do === 'run' ) {
+			foreach ( (array) _get_cron_array() as $ts => $hooks ) {
+				foreach ( $hooks[ $pv::CRON_HOOK ] ?? [] as $event ) {
+					if ( $ts <= time() || ! empty( $_GET['all'] ) ) {
+						wp_unschedule_event( $ts, $pv::CRON_HOOK, $event['args'] );
+						do_action_ref_array( $pv::CRON_HOOK, $event['args'] );
+						$ran++;
+					}
+				}
+			}
+		}
+		$next = wp_next_scheduled( $pv::CRON_HOOK );
+		echo wp_json_encode( [
+			'current' => $pv::current(),
+			'sent' => get_option( $pv::OPTION_SENT, null ),
+			'nextIn' => $next ? $next - time() : null,
+			'ran' => $ran,
+			'webspaceKey' => get_option( 'avacy_webspace_key', '' ),
+			'homeUrl' => home_url(),
+		] );
 		exit;
 	}
 

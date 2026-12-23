@@ -160,6 +160,7 @@ namespace {
     require __DIR__ . '/../../src/ConsentFeatures.php';
     require __DIR__ . '/../../src/FormSubmission.php';
     require __DIR__ . '/../../src/Hosts.php';
+    require __DIR__ . '/../../src/PluginVersion.php';
     require __DIR__ . '/../../src/SendFormsToConsentSolution.php';
     require __DIR__ . '/../../src/Interfaces/Form.php';
     require __DIR__ . '/../../src/Integrations/WooCommerceCheckoutForm.php';

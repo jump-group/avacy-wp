@@ -30,7 +30,7 @@ Il comando fa tutto da solo:
 3. aspetta MariaDB, esegue `migrate` e aspetta che il SaaS risponda tramite Traefik;
 4. crea utente, team, spazio web, Access Key e token di lettura sul database locale (`provision.sh`);
 5. svuota `guard-log/` e avvia WordPress Playground sulla porta 9431 (`SAAS_WP_PORT` per cambiarla);
-6. esegue i test (`plugin-to-saas.spec.ts`, poi `saas-integrations.spec.ts`);
+6. esegue i test (`plugin-to-saas.spec.ts`, `plugin-version.spec.ts`, poi `saas-integrations.spec.ts`);
 7. controlla i log degli host: fallisce se un host non locale è stato ammesso, o se c'è un tentativo verso Avacy fuori dalla prova del blocco;
 8. spegne Playground e lo stack (`down -v`), anche in caso di errore o Ctrl-C.
 
@@ -59,6 +59,12 @@ e parametro inviato), spunta disattivata e conservata a piano senza webhook, avv
 piano, catena non collegata scritta dalla v4 (rimozione col parametro solo archivio, invio misto che manda solo le voci aggiunte), spunta messa e tolta dal pannello (consenso collegato e messaggio «Invia a…» nato, oppure solo archivio), switch
 dell'archivio che disattiva la spunta, e il parametro da HTML Forms, WPForms, Avada, Elementor (istanza e chiave vecchia)
 e checkout WooCommerce. L'indirizzo «Invia a…» del test è in pausa: il messaggio nasce e resta in attesa, nessuna consegna.
+`plugin-version.spec.ts` prova la versione del plugin verso il SaaS (header `X-Avacy-Plugin-Version` e
+`X-Avacy-Site-Url` sulle chiamate a `/wp/validate`): dopo un aggiornamento parte una sola chiamata in background
+e la versione arriva sullo spazio web; con l'host del sito fuori dai domini non si scrive niente; a sito già
+aggiornato visite e cron non chiamano il SaaS; con il SaaS spento (`docker compose stop api-e2e` del progetto
+dedicato) il plugin riprova fra 3 ore e il sito funziona. Contro un SaaS senza le colonne (prima della migrazione)
+si lancia con `SAAS_EXPECT_OLD_SAAS=1`: niente scritture, nessuna rottura.
 
 WooCommerce, HTML Forms e WPForms Lite sono veri. Avada ed Elementor Pro sono a pagamento: la mu-plugin lancia i
 loro hook veri con dati nella loro forma. Si prova la catena plugin → SaaS, non il loro codice (JavaScript,

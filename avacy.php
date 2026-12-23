@@ -29,6 +29,7 @@ use Jumpgroup\Avacy\SendFormsToConsentSolution;
 use Jumpgroup\Avacy\AddAdminInterface;
 use Jumpgroup\Avacy\PreemptiveBlock;
 use Jumpgroup\Avacy\EnqueueBanner;
+use Jumpgroup\Avacy\PluginVersion;
 use Jumpgroup\Avacy\Integrations\WpConsentApi;
 
 require_once __DIR__ . '/vendor/autoload.php';
@@ -68,10 +69,12 @@ class Init
       PreemptiveBlock::init();
     }
     WpConsentApi::init();
+    PluginVersion::registerHooks();
   }
 }
 
 register_deactivation_hook( __FILE__, [PreemptiveBlock::class, 'clearScheduledRefresh'] );
+register_deactivation_hook( __FILE__, [PluginVersion::class, 'clearScheduled'] );
 // a ogni caricamento e non all'attivazione: chi aggiorna non riattiva il plugin
 register_uninstall_hook( __FILE__, [Uninstall::class, 'run'] );
 

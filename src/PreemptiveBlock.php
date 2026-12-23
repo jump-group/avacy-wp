@@ -288,7 +288,7 @@ class PreemptiveBlock {
      */
     private static function refreshBannerVersion($tenant, $webSpaceKey, $timeout = self::HTTP_TIMEOUT) {
         $url = Hosts::api() . '/wp/validate/' . rawurlencode($tenant) . '/' . rawurlencode($webSpaceKey);
-        $response = wp_remote_get($url, ['timeout' => $timeout]);
+        $response = wp_remote_get($url, PluginVersion::requestArgs(['timeout' => $timeout]));
 
         if (is_wp_error($response) || (int) wp_remote_retrieve_response_code($response) !== 200) {
             return;

@@ -300,7 +300,7 @@ class AddAdminInterface
     }
     
     $endpoint = $api_base_url . '/wp/validate/' . $option_tenant . '/' . $option_webspace_key;    
-    $response = wp_remote_get($endpoint);
+    $response = wp_remote_get($endpoint, PluginVersion::requestArgs());
 
     if (is_wp_error($response)) {
       return self::unreachable();
@@ -419,7 +419,7 @@ class AddAdminInterface
       $endpoint = $api_base_url . '/wp/validate/' . $option_tenant . '/' . $option_webspace_key . '/' . $apiToken;
       // $endpoint = $api_base_url . '/wp/validate/' . $apiToken;
 
-      $response = wp_remote_get($endpoint);
+      $response = wp_remote_get($endpoint, PluginVersion::requestArgs());
 
       if (is_wp_error($response)) {
         SaasFeatures::forget();

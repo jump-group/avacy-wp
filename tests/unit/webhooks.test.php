@@ -20,6 +20,7 @@ namespace {
     require __DIR__ . '/../../src/ConsentFeatures.php';
     require __DIR__ . '/../../src/SendFormsToConsentSolution.php';
     require __DIR__ . '/../../src/SaasFeatures.php';
+    require __DIR__ . '/../../src/PluginVersion.php';
     require __DIR__ . '/../../src/AddAdminInterface.php';
 }
 

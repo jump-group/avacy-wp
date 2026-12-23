@@ -10,6 +10,7 @@ use Jumpgroup\Avacy\Form;
 use Jumpgroup\Avacy\Interfaces\Form as FormInterface;
 use Jumpgroup\Avacy\SendFormsToConsentSolution;
 use Jumpgroup\Avacy\FormSubmission;
+use Jumpgroup\Avacy\PluginVersion;
 
 /**
  * Checkout classico di WooCommerce. Il consenso parte al clic su «Effettua ordine», solo per gli ordini
@@ -443,7 +444,7 @@ class WooCommerceCheckoutForm implements FormInterface
     // Senza dati personali: versione del plugin, data e ora (UTC) e data di modifica delle pagine privacy e Termini.
     private static function proofAttributes() : string
     {
-        $attributes = ['plugin' => self::pluginVersion(), 'time' => gmdate('Y-m-d\TH:i:s\Z')];
+        $attributes = ['plugin' => PluginVersion::current(), 'time' => gmdate('Y-m-d\TH:i:s\Z')];
         try {
             $pages = [
                 'privacy-modified' => function_exists('wc_privacy_policy_page_id') ? (int) wc_privacy_policy_page_id() : 0,
@@ -463,21 +464,6 @@ class WooCommerceCheckoutForm implements FormInterface
             $html .= ' data-avacy-' . $name . '="' . esc_attr($value) . '"';
         }
         return $html;
-    }
-
-    private static function pluginVersion() : string
-    {
-        static $version = null;
-        if ($version === null) {
-            $version = '';
-            try {
-                $data = function_exists('get_file_data') ? get_file_data(dirname(__DIR__, 2) . '/avacy.php', ['Version' => 'Version']) : [];
-                $version = (string) ($data['Version'] ?? '');
-            } catch (\Throwable $e) {
-                // senza versione
-            }
-        }
-        return $version;
     }
 
     /**
