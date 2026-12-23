@@ -11,7 +11,7 @@
     "destroy": "wp-env destroy",
     "playground": "bash ./scripts/playground.sh",
     "test": "npx -y playwright test",
-    "test:unit": "php tests/unit/shown.test.php && php tests/unit/woo.test.php && php tests/unit/forms-payload.test.php && php tests/unit/elementor-instance.test.php"
+    "test:unit": "php tests/unit/shown.test.php && php tests/unit/woo.test.php && php tests/unit/forms-payload.test.php && php tests/unit/elementor-instance.test.php && php tests/unit/saas-features.test.php && php tests/unit/webhooks.test.php && php tests/unit/plugin-version.test.php"
   },
   "author": "Jump Group",
   "license": "GPL-2.0-or-later",

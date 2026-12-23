@@ -47,6 +47,19 @@ class SendFormsToConsentSolution
     return get_option(self::enabledOptionName($type, $id)) === 'on';
   }
 
+  // Name of the option behind "Connect to webhooks" of a form: same convention as the switch.
+  public static function webhooksOptionName(string $type, $id): string
+  {
+    return 'avacy_' . strtolower(str_replace(' ', '_', $type)) . '_' . $id . '_webhooks';
+  }
+
+  // "Connect to webhooks" ticked on a form sent to the archive: never saved means off.
+  // The plan is not checked here: the SaaS decides whether the webhooks fire.
+  public static function sendsToWebhooks(string $type, $id): bool
+  {
+    return self::isEnabled($type, $id) && get_option(self::webhooksOptionName($type, $id)) === 'on';
+  }
+
   // Esito di send(): senza chiave, tenant o spazio web non parte nulla.
   public const NOT_CONFIGURED = 'not_configured';
 

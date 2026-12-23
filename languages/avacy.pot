@@ -2,7 +2,7 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Avacy CMP – Cookie Banner, Cookie Consent & Cookie Law for GDPR / ePrivacy 1.6.1\n"
+"Project-Id-Version: Avacy CMP – Cookie Banner, Cookie Consent & Cookie Law for GDPR / ePrivacy 1.7.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/avacy\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -104,6 +104,10 @@ msgstr ""
 
 #: src/AddAdminInterface.php:689
 msgid "Avacy: some forms need your attention."
+msgstr ""
+
+#: src/AddAdminInterface.php:764
+msgid "Avacy: the consent archive is not included in your plan. Form consents are not saved."
 msgstr ""
 
 #: src/AddAdminInterface.php:760
@@ -309,6 +313,14 @@ msgstr ""
 
 #: src/views/avacy-dashboard.php:288
 msgid "Send to Consent Archive"
+msgstr ""
+
+#: src/views/avacy-dashboard.php:300
+msgid "Connect to webhooks"
+msgstr ""
+
+#: src/views/avacy-dashboard.php:302
+msgid "Available with webhooks active in your plan"
 msgstr ""
 
 #: src/views/avacy-dashboard.php:303

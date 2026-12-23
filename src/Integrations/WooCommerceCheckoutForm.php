@@ -10,6 +10,7 @@ use Jumpgroup\Avacy\Form;
 use Jumpgroup\Avacy\Interfaces\Form as FormInterface;
 use Jumpgroup\Avacy\SendFormsToConsentSolution;
 use Jumpgroup\Avacy\FormSubmission;
+use Jumpgroup\Avacy\PluginVersion;
 
 /**
  * Checkout classico di WooCommerce. Il consenso parte al clic su «Effettua ordine», solo per gli ordini
@@ -245,6 +246,8 @@ class WooCommerceCheckoutForm implements FormInterface
             'html' => self::consentHtml($boxes, $voices['shown']),
             'fields' => $fields,
             'identifier_field' => is_string($identifierKey) ? $identifierKey : null,
+            // la scelta al clic: un nuovo tentativo manda lo stesso corpo
+            'webhooks' => SendFormsToConsentSolution::sendsToWebhooks(self::TYPE, self::FORM_ID),
         ];
 
         return [
@@ -295,6 +298,8 @@ class WooCommerceCheckoutForm implements FormInterface
         if ($uuid !== null) {
             $submission->setUuid($uuid);
         }
+        // un clic salvato prima di questa versione non ha la scelta: solo archivio
+        $submission->setSendToWebhooks(($consent['webhooks'] ?? false) === true);
         $payload = $submission->getPayload();
         // la riserva senza voci non e' un rifiuto: niente «rejected» (la lista resta vuota)
         if (!empty($consent['fallback'])) {
@@ -439,7 +444,7 @@ class WooCommerceCheckoutForm implements FormInterface
     // Senza dati personali: versione del plugin, data e ora (UTC) e data di modifica delle pagine privacy e Termini.
     private static function proofAttributes() : string
     {
-        $attributes = ['plugin' => self::pluginVersion(), 'time' => gmdate('Y-m-d\TH:i:s\Z')];
+        $attributes = ['plugin' => PluginVersion::current(), 'time' => gmdate('Y-m-d\TH:i:s\Z')];
         try {
             $pages = [
                 'privacy-modified' => function_exists('wc_privacy_policy_page_id') ? (int) wc_privacy_policy_page_id() : 0,
@@ -459,21 +464,6 @@ class WooCommerceCheckoutForm implements FormInterface
             $html .= ' data-avacy-' . $name . '="' . esc_attr($value) . '"';
         }
         return $html;
-    }
-
-    private static function pluginVersion() : string
-    {
-        static $version = null;
-        if ($version === null) {
-            $version = '';
-            try {
-                $data = function_exists('get_file_data') ? get_file_data(dirname(__DIR__, 2) . '/avacy.php', ['Version' => 'Version']) : [];
-                $version = (string) ($data['Version'] ?? '');
-            } catch (\Throwable $e) {
-                // senza versione
-            }
-        }
-        return $version;
     }
 
     /**
@@ -818,6 +808,7 @@ class WooCommerceCheckoutForm implements FormInterface
             'html' => wp_json_encode($html),
             'fields' => $fields,
             'identifier_field' => is_string($identifierKey) ? $identifierKey : null,
+            'webhooks' => SendFormsToConsentSolution::sendsToWebhooks(self::TYPE, self::FORM_ID),
         ];
     }
 

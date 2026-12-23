@@ -300,7 +300,7 @@ class AddAdminInterface
     }
     
     $endpoint = $api_base_url . '/wp/validate/' . $option_tenant . '/' . $option_webspace_key;    
-    $response = wp_remote_get($endpoint);
+    $response = wp_remote_get($endpoint, PluginVersion::requestArgs());
 
     if (is_wp_error($response)) {
       return self::unreachable();
@@ -419,9 +419,10 @@ class AddAdminInterface
       $endpoint = $api_base_url . '/wp/validate/' . $option_tenant . '/' . $option_webspace_key . '/' . $apiToken;
       // $endpoint = $api_base_url . '/wp/validate/' . $apiToken;
 
-      $response = wp_remote_get($endpoint);
+      $response = wp_remote_get($endpoint, PluginVersion::requestArgs());
 
       if (is_wp_error($response)) {
+        SaasFeatures::forget();
         return self::unreachable();
       }
 
@@ -429,6 +430,8 @@ class AddAdminInterface
       $body = wp_remote_retrieve_body($response);
       $data = json_decode($body, true);
       $error_code = self::errorCodeOf($data);
+      // il piano del team a ogni validazione; senza `features` (SaaS di prima, errore) non si sa
+      SaasFeatures::store($status_code, $data);
   
       if ($status_code !== 200) {
         switch ($error_code ?: ($status_code === 404 ? 'token_not_found_or_expired' : '')) {
@@ -468,6 +471,7 @@ class AddAdminInterface
     } else {
       if (!empty($option_api_token)) {
         update_option('avacy_api_token', '');
+        SaasFeatures::forget();
   
         $setting = 'avacy_api';
         $code = 'remove_token';
@@ -694,6 +698,20 @@ class AddAdminInterface
         continue;
       }
       
+      // «Collega ai webhook» si scrive solo se la spunta si poteva cambiare: archivio acceso e, quando la pagina e' stata
+      // disegnata, webhook non esclusi dal piano (il marcatore). Disattivata non arriva nel POST e il valore resta com'era,
+      // anche se nel frattempo il piano letto e' cambiato (un'altra scheda, il SaaS che non risponde).
+      $webhooksName = SendFormsToConsentSolution::webhooksOptionName($form->getType(), $id);
+      $webhooksEditable = isset($request[$webhooksName . '_editable']) && sanitize_text_field(wp_unslash($request[$webhooksName . '_editable'])) === 'on';
+      if ($enabledPosted === 'on' && $webhooksEditable) {
+        $webhooksPosted = isset($request[$webhooksName]) ? sanitize_text_field(wp_unslash($request[$webhooksName])) : '';
+        $webhooks = $webhooksPosted === 'on' ? 'on' : 'off';
+        // spenta su un form mai collegato (anche un'istanza Elementor che eredita): niente opzione, come prima
+        if ($webhooks === 'on' || get_option($webhooksName) !== false) {
+          update_option($webhooksName, $webhooks);
+        }
+      }
+
       foreach($fields as $field) {
         $fieldName = str_replace(' ', '_', $field['name']);
         $formFieldOpt = 'avacy_form_field_' . $field['type'] . '_' . $form->getId() . '_' . $fieldName;
@@ -781,6 +799,13 @@ class AddAdminInterface
     $screen = get_current_screen();
     if (!$screen || $screen->id !== 'toplevel_page_avacy-plugin-settings' || empty(get_option('avacy_api_token'))) {
       return;
+    }
+
+    // Archivio fuori dal piano (validazione della chiave): solo un avviso, il plugin non spegne nulla. Non so: nessun avviso
+    if (SaasFeatures::consentArchive() === false) {
+      echo '<div class="notice notice-error"><p><strong>'
+        . esc_html__('Avacy: the consent archive is not included in your plan. Form consents are not saved.', 'avacy')
+        . '</strong></p></div>';
     }
 
     $forms = self::detectAllForms();

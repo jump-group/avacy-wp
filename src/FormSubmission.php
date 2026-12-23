@@ -19,6 +19,8 @@ class FormSubmission
     private $featuresShown = null;
     // null: il campo non parte e il SaaS ne crea uno (integrazioni che non riprovano l'invio)
     private $uuid = null;
+    // «Collega ai webhook» acceso sul form: il SaaS manda il consenso anche agli indirizzi «Invia a…»
+    private $sendToWebhooks = false;
 
     public function __construct(
         $ipAddress,
@@ -55,6 +57,13 @@ class FormSubmission
         return $this;
     }
 
+    // Da SendFormsToConsentSolution::sendsToWebhooks(): spento, il campo non parte e il consenso va solo in archivio.
+    public function setSendToWebhooks(bool $send): self
+    {
+        $this->sendToWebhooks = $send;
+        return $this;
+    }
+
     public function getPayload(): array
     {
         // Nessuna caratteristica accettata: consenso respinto, con la lista vuota.
@@ -75,6 +84,10 @@ class FormSubmission
         if ($this->featuresShown !== null) {
             $payload['features_shown'] = empty($this->featuresShown) ? '[]' : $this->featuresShown;
         }
+        if ($this->sendToWebhooks) {
+            $payload['send_to_webhooks'] = 1;
+        }
+        // uuid per ultimo: il checkout lo aggiunge dopo al primo invio, e i nuovi tentativi restano identici
         if ($this->uuid !== null) {
             $payload['uuid'] = $this->uuid;
         }

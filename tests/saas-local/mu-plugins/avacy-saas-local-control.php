@@ -46,6 +46,22 @@ add_action( 'http_api_debug', function ( $response, $context, $class, $args, $ur
 	avacy_saas_local_log( 'responses.log', ( $args['method'] ?? 'GET' ) . "\t" . $url . "\t" . $status . "\t" . $body );
 }, 10, 5 );
 
+// le chiamate a /wp/validate con gli header della versione del plugin: la prova le conta
+add_action( 'http_api_debug', function ( $response, $context, $class, $args, $url ) {
+	if ( strpos( $url, '/wp/validate/' ) === false ) {
+		return;
+	}
+	$h = $args['headers'] ?? [];
+	$status = is_wp_error( $response ) ? 'error' : wp_remote_retrieve_response_code( $response );
+	avacy_saas_local_log( 'validate.log', wp_json_encode( [
+		'url' => $url,
+		'status' => (string) $status,
+		'version' => $h[ \Jumpgroup\Avacy\PluginVersion::HEADER_VERSION ] ?? null,
+		'site' => $h[ \Jumpgroup\Avacy\PluginVersion::HEADER_SITE_URL ] ?? null,
+		'cron' => wp_doing_cron(),
+	] ) );
+}, 10, 5 );
+
 function avacy_saas_local_post_id( $slug, $type ) {
 	$post = get_page_by_path( $slug, OBJECT, $type );
 	return $post ? $post->ID : 0;
@@ -115,19 +131,24 @@ add_action( 'wc_ajax_avacy_express', function () {
 class Avacy_Saas_Local_Elementor_Record {
 	private $fields;
 	private $id;
-	public function __construct( array $fields, $id ) {
+	private $post;
+	// $post: il documento del widget (form_post_id); 0 = assente, come prima
+	public function __construct( array $fields, $id, $post = 0 ) {
 		$this->fields = $fields;
 		$this->id = $id;
+		$this->post = (int) $post;
 	}
 	public function get( $key ) {
-		return $key === 'fields' ? $this->fields : ( $key === 'form_settings' ? [ 'id' => $this->id ] : null );
+		$settings = [ 'id' => $this->id ] + ( $this->post > 0 ? [ 'form_post_id' => $this->post ] : [] );
+		return $key === 'fields' ? $this->fields : ( $key === 'form_settings' ? $settings : null );
 	}
 }
 
 // Stato di un form scritto come lo salva la dashboard: Save, identificativo, campi dati, caratteristiche.
 // Nomi delle option scritti qui, non presi dal plugin: sono il formato salvato nei siti esistenti.
 // Prima azzera campi e caratteristiche del form: le caratteristiche non indicate tornano al valore predefinito.
-function avacy_saas_local_set_form( $type, $id, $ident, array $fields, array $features, $enabled ) {
+// $webhooks: «Collega ai webhook»; null = mai salvato (opzione tolta), come prima della spunta.
+function avacy_saas_local_set_form( $type, $id, $ident, array $fields, array $features, $enabled, $webhooks = null ) {
 	$form = 'avacy_' . strtolower( str_replace( ' ', '_', $type ) ) . '_' . $id . '_';
 	$prefix = 'avacy_form_field_' . AVACY_SAAS_LOCAL_FIELD_PREFIX[ $type ] . '_' . ( $id === '' ? '' : $id . '_' );
 	foreach ( array_keys( wp_load_alloptions() ) as $k ) {
@@ -143,6 +164,11 @@ function avacy_saas_local_set_form( $type, $id, $ident, array $fields, array $fe
 	}
 	update_option( $form . 'radio_enabled', $enabled ? 'on' : 'off' );
 	update_option( $form . 'form_user_identifier', $ident );
+	if ( $webhooks === null ) {
+		delete_option( $form . 'webhooks' );
+	} else {
+		update_option( $form . 'webhooks', $webhooks ? 'on' : 'off' );
+	}
 }
 
 function avacy_saas_local_input() {
@@ -183,6 +209,8 @@ add_action( 'init', function () {
 			'blockExternal' => defined( 'WP_HTTP_BLOCK_EXTERNAL' ) && WP_HTTP_BLOCK_EXTERNAL,
 			'webspaceId' => get_option( 'avacy_webspace_id', '' ),
 			'apiToken' => get_option( 'avacy_api_token', '' ),
+			// il piano letto dalla validazione della chiave («Collega ai webhook»); null = non so
+			'saasFeatures' => get_option( 'avacy_saas_features', null ),
 			'forms' => $forms,
 			// l'ultimo passo del blueprint crea questa pagina: finche' manca, Playground sta ancora preparando il sito
 			'integrations' => [
@@ -237,7 +265,7 @@ add_action( 'init', function () {
 		exit;
 	}
 
-	// POST {type, id, ident, fields[], features{chiave: scelta}, enabled?}: un form di qualunque integrazione
+	// POST {type, id, ident, fields[], features{chiave: scelta}, enabled?, webhooks?}: un form di qualunque integrazione
 	if ( strpos( $uri, '/avacy-saas-local/configure' ) !== false ) {
 		$in = avacy_saas_local_input();
 		if ( ! isset( AVACY_SAAS_LOCAL_FIELD_PREFIX[ $in['type'] ?? '' ] ) ) {
@@ -245,7 +273,7 @@ add_action( 'init', function () {
 			echo wp_json_encode( [ 'error' => 'tipo sconosciuto' ] );
 			exit;
 		}
-		avacy_saas_local_set_form( $in['type'], (string) ( $in['id'] ?? '' ), (string) ( $in['ident'] ?? '' ), $in['fields'] ?? [], $in['features'] ?? [], $in['enabled'] ?? true );
+		avacy_saas_local_set_form( $in['type'], (string) ( $in['id'] ?? '' ), (string) ( $in['ident'] ?? '' ), $in['fields'] ?? [], $in['features'] ?? [], $in['enabled'] ?? true, $in['webhooks'] ?? null );
 		echo wp_json_encode( [ 'ok' => true ] );
 		exit;
 	}
@@ -312,13 +340,47 @@ add_action( 'init', function () {
 		exit;
 	}
 
-	// POST {fields: {custom_id: {type, value}}}: un invio di Elementor Pro, con l'hook vero e un record finto
+	// versione del plugin. ?do=state | updated (la versione inviata e' una vecchia, come dopo un aggiornamento)
+	// | run (esegue gli eventi dovuti come wp-cron.php; &all=1 anche quelli futuri, cioe' i nuovi tentativi)
+	if ( strpos( $uri, '/avacy-saas-local/plugin-version' ) !== false ) {
+		$pv = \Jumpgroup\Avacy\PluginVersion::class;
+		$do = sanitize_key( $_GET['do'] ?? 'state' );
+		$ran = 0;
+		if ( $do === 'updated' ) {
+			update_option( $pv::OPTION_SENT, '1.0.0' );
+			wp_clear_scheduled_hook( $pv::CRON_HOOK );
+		}
+		if ( $do === 'run' ) {
+			foreach ( (array) _get_cron_array() as $ts => $hooks ) {
+				foreach ( $hooks[ $pv::CRON_HOOK ] ?? [] as $event ) {
+					if ( $ts <= time() || ! empty( $_GET['all'] ) ) {
+						wp_unschedule_event( $ts, $pv::CRON_HOOK, $event['args'] );
+						do_action_ref_array( $pv::CRON_HOOK, $event['args'] );
+						$ran++;
+					}
+				}
+			}
+		}
+		$next = wp_next_scheduled( $pv::CRON_HOOK );
+		echo wp_json_encode( [
+			'current' => $pv::current(),
+			'sent' => get_option( $pv::OPTION_SENT, null ),
+			'nextIn' => $next ? $next - time() : null,
+			'ran' => $ran,
+			'webspaceKey' => get_option( 'avacy_webspace_key', '' ),
+			'homeUrl' => home_url(),
+		] );
+		exit;
+	}
+
+	// POST {fields: {custom_id: {type, value}}, post?}: un invio di Elementor Pro, con l'hook vero e un record finto
 	if ( strpos( $uri, '/avacy-saas-local/elementor' ) !== false ) {
+		$in = avacy_saas_local_input();
 		$fields = [];
-		foreach ( ( avacy_saas_local_input()['fields'] ?? [] ) as $cid => $f ) {
+		foreach ( ( $in['fields'] ?? [] ) as $cid => $f ) {
 			$fields[ $cid ] = [ 'id' => $cid, 'type' => $f['type'], 'title' => $cid, 'value' => $f['value'], 'raw_value' => $f['value'], 'required' => '' ];
 		}
-		do_action( 'elementor_pro/forms/new_record', new Avacy_Saas_Local_Elementor_Record( $fields, AVACY_SAAS_LOCAL_ELEMENTOR_FORM ), new stdClass() );
+		do_action( 'elementor_pro/forms/new_record', new Avacy_Saas_Local_Elementor_Record( $fields, AVACY_SAAS_LOCAL_ELEMENTOR_FORM, $in['post'] ?? 0 ), new stdClass() );
 		echo wp_json_encode( [ 'ok' => true ] );
 		exit;
 	}

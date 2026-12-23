@@ -63,6 +63,7 @@ class WpForms implements FormInterface {
             $proofs
         );
         $sub->setFeaturesShown($features['shown']);
+        $sub->setSendToWebhooks(SendFormsToConsentSolution::sendsToWebhooks('WP Forms', $id));
 
         return $sub;
     }

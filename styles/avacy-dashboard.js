@@ -74,6 +74,15 @@ function init() {
       });
     });
 
+  // «Collega ai webhook» si cambia solo con l'archivio acceso (e i webhook nel piano)
+  switches.forEach((element) => {
+    element.addEventListener("sl-change", () => {
+      const group = element.closest(".AvacyForms__Group");
+      const webhooks = group && group.querySelector(".AvacyWebhooks__Checkbox");
+      if (webhooks) webhooks.disabled = !element.checked || webhooks.dataset.planOff === "1";
+    });
+  });
+
   [checkboxes, switches, selects].forEach((elements) => {
     elements &&
       elements.forEach((element) => {

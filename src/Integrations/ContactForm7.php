@@ -60,6 +60,7 @@ class ContactForm7 implements FormInterface
             $proof
         );
         $sub->setFeaturesShown($features['shown']);
+        $sub->setSendToWebhooks(SendFormsToConsentSolution::sendsToWebhooks('Contact Form 7', $id));
 
         return $sub;
     }
