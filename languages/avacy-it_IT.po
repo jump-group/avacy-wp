@@ -2,7 +2,7 @@
 # This file is distributed under the GPL v2 or later license.
 msgid ""
 msgstr ""
-"Project-Id-Version: Avacy 1.6.1\n"
+"Project-Id-Version: Avacy 1.7.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/avacy\n"
 "POT-Creation-Date: 2026-12-01T14:35:27+00:00\n"
 "PO-Revision-Date: 2026-11-30 17:10+0100\n"

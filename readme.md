@@ -4,7 +4,7 @@ Tags: cookie banner, cookie consent, gdpr, cookie law, google consent mode
 Requires at least: 5.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.1
+Stable tag: 1.7.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -126,6 +126,20 @@ They are two versions of the Avacy banner. Avacy decides which one your webspace
 
 == Changelog ==
 
+= 1.7.0 =
+
+Connect your forms to webhooks, Elementor forms configured page by page, safer saving of the settings page, and the plugin version sent to Avacy.
+
+* **Connect to webhooks.** Each form has a new "Connect to webhooks" checkbox. When it is on, the consents of that form are also sent to the "Send to…" webhooks you set up in Avacy. It is off by default and works only together with "Send to Consent Archive". The checkbox appears when webhooks are active for your team; if your plan does not include them, it is shown disabled with the note "Available with webhooks active in your plan".
+* **WooCommerce and webhooks.** The choice is fixed when the customer clicks "Place order", so retries send the same consent. The fallback from the order confirmation page follows the same checkbox.
+* **Consent archive not in your plan.** If your plan does not include the consent archive, the Avacy settings page now says so: "Avacy: the consent archive is not included in your plan. Form consents are not saved."
+* **Elementor forms page by page.** The settings of an Elementor form now belong to the page or template and the widget where the form is, so a copied page or template no longer shares the settings of the original. Forms that existed before the update keep their settings. Copies made after the update start off and empty; when the original form is on, the settings page shows "Avacy: new forms to configure." until you save.
+* **Elementor global widgets** now read the settings of the real widget. Global widgets you had already configured start sending consents after the update.
+* **More Elementor forms in the settings page.** Forms in custom post types (for example products) are listed, and so are forms in every language with WPML or Polylang. The page reads Elementor forms in small batches, so it uses much less memory on sites with many pages.
+* **Saving the settings page.** The forms table is sent as a single field, so on sites with many forms the PHP `max_input_vars` limit no longer switches forms off when you save. If the page still does not send all the settings, nothing is saved and a red notice asks you to reload the page and try again.
+* **Plugin version sent to Avacy.** The requests the plugin already makes to Avacy now also carry the address of your site and the version of the plugin, and one request is sent in the background after an update or after you connect the plugin. No visitor data is sent. See "External services".
+* If you go back to an older version of the plugin and then update again, Elementor forms created in the meantime start off.
+
 = 1.6.1 =
 
 New plugin name and tags on WordPress.org, and a revised Italian translation.
@@ -218,6 +232,9 @@ Integrate WP Consent API: when the [WP Consent API](https://wordpress.org/plugin
 Older versions are listed in the file changelog.md inside the plugin.
 
 == Upgrade Notice ==
+
+= 1.7.0 =
+Elementor forms are now configured page by page. Forms you already had keep their settings. If you copy a page or template with a form after the update, configure the copy in the Avacy settings page, or its consents are not saved.
 
 = 1.6.0 =
 WooCommerce: consents are now sent at "Place order" on the classic checkout. Checkout block and express payments get a fallback from the order confirmation page, sent by the WordPress cron. Admin, REST API and failed orders are not recorded: see the changelog. Update outside busy hours.
