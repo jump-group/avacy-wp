@@ -152,7 +152,7 @@ export async function controlOk(request: APIRequestContext, path: string, data: 
   expect(res.ok(), `${path} HTTP ${res.status()}: ${await res.text()}`).toBeTruthy();
 }
 
-export type FormSetup = { type: string; id: string | number; ident: string; fields: string[]; features?: Record<string, string>; enabled?: boolean };
+export type FormSetup = { type: string; id: string | number; ident: string; fields: string[]; features?: Record<string, string>; enabled?: boolean; webhooks?: boolean };
 
 // il form come dopo un salvataggio della dashboard; le caratteristiche non indicate tornano al valore predefinito
 export const setupForm = (request: APIRequestContext, cfg: FormSetup) =>
@@ -189,6 +189,17 @@ export async function sending(action: () => Promise<unknown>, expected = 1): Pro
 }
 
 // tutte le righe dell'archivio con questo identificativo (filtro del SaaS, poi uguaglianza esatta)
+// un consenso scritto direttamente sul SaaS locale (v4), con la chiave data: per i casi che il plugin non produce
+export async function postConsent(token: string, body: Record<string, unknown>): Promise<number> {
+  const api = await pwRequest.newContext({ extraHTTPHeaders: { ...HOST_HEADER, Accept: 'application/json', Authorization: `Bearer ${token}` } });
+  const url = assertLocalUrl(`${LOCAL_API}/${env('SAAS_TENANT')}/v4/webspaces/${env('SAAS_WEBSPACE_ID')}/consents`, 'scrittura consenso');
+  try {
+    return (await api.post(url, { data: body })).status();
+  } finally {
+    await api.dispose();
+  }
+}
+
 export async function consentsOf(identifier: string): Promise<Record<string, any>[]> {
   const api = await pwRequest.newContext({ extraHTTPHeaders: { ...HOST_HEADER, Accept: 'application/json', Authorization: `Bearer ${env('SAAS_USER_TOKEN')}` } });
   const url = assertLocalUrl(`${LOCAL_API}/${env('SAAS_TENANT')}/v4/webspaces/${env('SAAS_WEBSPACE_ID')}/consents/?type=form&limit=100&page=1&identifier=${encodeURIComponent(identifier)}`, 'archivio');

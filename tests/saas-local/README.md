@@ -53,6 +53,13 @@ In più i casi propri: campo nascosto e casella assente (HTML Forms), gdpr-check
 che oggi dà 422 (WPForms), termini, una sola riga ricaricando «ordine ricevuto», pagamento rapido e riserva
 (WooCommerce), campo nascosto dalla logica condizionale ed esito d'errore (Avada). Nessun test è saltato.
 
+`saas-webhooks.spec.ts` prova «Collega ai webhook» (serve il SaaS con `features` e `send_to_webhooks`): piano letto dalla
+validazione della chiave (`features`), spunta nascosta a interruttore del team spento (`webhooks` assente; valore salvato
+e parametro inviato), spunta disattivata e conservata a piano senza webhook, avviso rosso ad archivio fuori
+piano, catena non collegata scritta dalla v4 (rimozione col parametro solo archivio, invio misto che manda solo le voci aggiunte), spunta messa e tolta dal pannello (consenso collegato e messaggio «Invia a…» nato, oppure solo archivio), switch
+dell'archivio che disattiva la spunta, e il parametro da HTML Forms, WPForms, Avada, Elementor (istanza e chiave vecchia)
+e checkout WooCommerce. L'indirizzo «Invia a…» del test è in pausa: il messaggio nasce e resta in attesa, nessuna consegna.
+
 WooCommerce, HTML Forms e WPForms Lite sono veri. Avada ed Elementor Pro sono a pagamento: la mu-plugin lancia i
 loro hook veri con dati nella loro forma. Si prova la catena plugin → SaaS, non il loro codice (JavaScript,
 validazione, forma esatta dei dati che inviano).

@@ -245,6 +245,8 @@ class WooCommerceCheckoutForm implements FormInterface
             'html' => self::consentHtml($boxes, $voices['shown']),
             'fields' => $fields,
             'identifier_field' => is_string($identifierKey) ? $identifierKey : null,
+            // la scelta al clic: un nuovo tentativo manda lo stesso corpo
+            'webhooks' => SendFormsToConsentSolution::sendsToWebhooks(self::TYPE, self::FORM_ID),
         ];
 
         return [
@@ -295,6 +297,8 @@ class WooCommerceCheckoutForm implements FormInterface
         if ($uuid !== null) {
             $submission->setUuid($uuid);
         }
+        // un clic salvato prima di questa versione non ha la scelta: solo archivio
+        $submission->setSendToWebhooks(($consent['webhooks'] ?? false) === true);
         $payload = $submission->getPayload();
         // la riserva senza voci non e' un rifiuto: niente «rejected» (la lista resta vuota)
         if (!empty($consent['fallback'])) {
@@ -818,6 +822,7 @@ class WooCommerceCheckoutForm implements FormInterface
             'html' => wp_json_encode($html),
             'fields' => $fields,
             'identifier_field' => is_string($identifierKey) ? $identifierKey : null,
+            'webhooks' => SendFormsToConsentSolution::sendsToWebhooks(self::TYPE, self::FORM_ID),
         ];
     }
 

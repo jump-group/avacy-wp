@@ -1176,6 +1176,35 @@ namespace Jumpgroup\Avacy\Tests {
     check('esito WP_Error', Woo::outcome(new \WP_Error()), 'retry');
     check('esito non configurato', Woo::outcome(\Jumpgroup\Avacy\SendFormsToConsentSolution::NOT_CONFIGURED), 'not_configured');
 
+    // --- «Collega ai webhook» ---
+    $hook = 'avacy_woocommerce_checkout_form__webhooks';
+    shop();
+    [, $b] = click(['terms' => 'on']);
+    check('webhook mai salvati: nessun campo, come prima', array_key_exists('send_to_webhooks', $b[0]), false);
+    shop(); $GLOBALS['t']['options'][$hook] = 'off';
+    [, $b] = click(['terms' => 'on']);
+    check('webhook spenti: nessun campo', array_key_exists('send_to_webhooks', $b[0]), false);
+    shop(); $GLOBALS['t']['options'][$hook] = 'on';
+    [, $b] = click(['terms' => 'on']);
+    check('webhook accesi: il campo parte', $b[0]['send_to_webhooks'] ?? null, 1);
+    // nuovo tentativo dopo aver spento la spunta: stesso corpo del clic
+    shop(); $GLOBALS['t']['options'][$hook] = 'on'; $GLOBALS['t']['responses'] = ['wp_error'];
+    [$id, $b] = click(['terms' => 'on']);
+    $GLOBALS['t']['options'][$hook] = 'off';
+    Woo::retry($id, $b[0]['uuid']);
+    check('webhook: il nuovo tentativo manda la scelta del clic', end($GLOBALS['t']['requests'])['args']['body'], $b[0]);
+    // un invio in coda salvato prima di questa versione: senza la scelta, solo archivio
+    shop(); $GLOBALS['t']['options'][$hook] = 'on'; $GLOBALS['t']['responses'] = ['wp_error'];
+    [$id, $b] = click(['terms' => 'on']);
+    unset($GLOBALS['t']['orders'][$id]['meta']['_avacy_consent_send']['consent']['webhooks']);
+    Woo::retry($id, $b[0]['uuid']);
+    check('webhook: invio in coda di prima, nessun campo', array_key_exists('send_to_webhooks', end($GLOBALS['t']['requests'])['args']['body']), false);
+    // riserva: la scelta del form, come il clic
+    shop(); $GLOBALS['t']['options'][$hook] = 'on'; $id = $order();
+    check('webhook: la riserva manda il campo', $thanks($id)[0]['send_to_webhooks'] ?? null, 1);
+    shop(); $id = $order();
+    check('webhook: riserva senza spunta, nessun campo', array_key_exists('send_to_webhooks', $thanks($id)[0]), false);
+
     echo $failures ? "\n✘ $failures falliti su $count controlli\n" : "✔ tutti verdi su $count controlli\n";
     exit($failures ? 1 : 0);
 }

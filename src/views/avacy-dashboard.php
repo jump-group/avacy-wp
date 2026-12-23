@@ -8,6 +8,7 @@
     use Jumpgroup\Avacy\BannerVersionGate;
     use Jumpgroup\Avacy\ConsentFeatures;
     use Jumpgroup\Avacy\Hosts;
+    use Jumpgroup\Avacy\SaasFeatures;
     use Jumpgroup\Avacy\Integrations\WooCommerceCheckoutForm;
 
     $api_base_url = Hosts::api();
@@ -289,6 +290,24 @@
                                                 <?php // testo nello slot dello switch: una <label> annidata assorbiva il clic ?>
                                                 <?php echo esc_html__('Send to Consent Archive', 'avacy')?>
                                             </sl-switch>
+                                            <?php
+                                                // Come lo switch: nome sull'istanza, valore da $readId. Disattivata ad archivio spento
+                                                // o senza webhook nel piano; nascosta se non si sa (nessun campo nel POST, il valore resta).
+                                                $webhooksCheckbox = SaasFeatures::webhooksCheckbox();
+                                                $webhooksPlanOff = $webhooksCheckbox === SaasFeatures::CHECKBOX_PLAN_OFF;
+                                                $webhooksChecked = get_option(SendFormsToConsentSolution::webhooksOptionName($form_type, $readId)) === 'on';
+                                            ?>
+                                            <?php if ($webhooksCheckbox !== SaasFeatures::CHECKBOX_HIDDEN) : ?>
+                                            <div class="AvacyWebhooks">
+                                                <sl-checkbox class="AvacyWebhooks__Checkbox" size="small" name="<?php echo esc_attr(SendFormsToConsentSolution::webhooksOptionName($form_type, $id)) ?>" data-plan-off="<?php echo $webhooksPlanOff ? '1' : '0' ?>" <?php echo $webhooksChecked ? 'checked' : '' ?> <?php echo ($enabled === '' || $webhooksPlanOff) ? 'disabled' : '' ?>><?php echo esc_html__('Connect to webhooks', 'avacy') ?></sl-checkbox>
+                                                <?php if ($webhooksPlanOff) : ?>
+                                                    <span class="AvacyWebhooks__Note"><?php echo esc_html__('Available with webhooks active in your plan', 'avacy') ?></span>
+                                                <?php else : ?>
+                                                    <?php // marcatore nel pacchetto: la spunta era modificabile quando la pagina e' stata disegnata ?>
+                                                    <sl-checkbox class="AvacyWebhooks__Editable" name="<?php echo esc_attr(SendFormsToConsentSolution::webhooksOptionName($form_type, $id) . '_editable') ?>" checked hidden></sl-checkbox>
+                                                <?php endif; ?>
+                                            </div>
+                                            <?php endif; ?>
                                         </td>
                                     </tr>
                                     <tr class="AvacyForms__Data">

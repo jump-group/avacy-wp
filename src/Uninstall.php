@@ -18,6 +18,7 @@ class Uninstall
         BannerVersionGate::OPTION_VERSION,
         Hosts::OPTION_CDN,
         Integrations\WooCommerceCheckoutForm::SINCE_OPTION,
+        SaasFeatures::OPTION,
         // credenziali, Access Key compresa
         'avacy_tenant',
         'avacy_webspace_key',

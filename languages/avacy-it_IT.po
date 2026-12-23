@@ -133,6 +133,10 @@ msgstr "Campo di identificazione utente"
 msgid "Avacy: some forms need your attention."
 msgstr "Avacy: alcuni moduli richiedono la tua attenzione."
 
+#: src/AddAdminInterface.php:764
+msgid "Avacy: the consent archive is not included in your plan. Form consents are not saved."
+msgstr "Avacy: l'archivio consensi non è incluso nel tuo piano. I consensi dei moduli non vengono salvati."
+
 #: src/AddAdminInterface.php:760
 msgid "Avacy: new forms to configure."
 msgstr "Avacy: nuovi moduli da configurare."
@@ -397,6 +401,14 @@ msgstr ""
 #: src/views/avacy-dashboard.php:288
 msgid "Send to Consent Archive"
 msgstr "Invia all'archivio consensi"
+
+#: src/views/avacy-dashboard.php:300
+msgid "Connect to webhooks"
+msgstr "Collega ai webhook"
+
+#: src/views/avacy-dashboard.php:302
+msgid "Available with webhooks active in your plan"
+msgstr "Disponibile con i webhook attivi nel tuo piano"
 
 #: src/views/avacy-dashboard.php:303
 msgid ""

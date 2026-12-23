@@ -106,6 +106,10 @@ msgstr ""
 msgid "Avacy: some forms need your attention."
 msgstr ""
 
+#: src/AddAdminInterface.php:764
+msgid "Avacy: the consent archive is not included in your plan. Form consents are not saved."
+msgstr ""
+
 #: src/AddAdminInterface.php:760
 msgid "Avacy: new forms to configure."
 msgstr ""
@@ -309,6 +313,14 @@ msgstr ""
 
 #: src/views/avacy-dashboard.php:288
 msgid "Send to Consent Archive"
+msgstr ""
+
+#: src/views/avacy-dashboard.php:300
+msgid "Connect to webhooks"
+msgstr ""
+
+#: src/views/avacy-dashboard.php:302
+msgid "Available with webhooks active in your plan"
 msgstr ""
 
 #: src/views/avacy-dashboard.php:303

@@ -57,6 +57,7 @@ class HtmlForms implements FormInterface {
         );
 
         $sub->setFeaturesShown($features['shown']);
+        $sub->setSendToWebhooks(SendFormsToConsentSolution::sendsToWebhooks('HTML Forms', $contact_form['id']));
 
         return $sub;
     }

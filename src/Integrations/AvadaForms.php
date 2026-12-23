@@ -75,6 +75,7 @@ class AvadaForms implements FormInterface {
             self::getHTMLForm($id)
         );
         $sub->setFeaturesShown($features['shown']);
+        $sub->setSendToWebhooks(SendFormsToConsentSolution::sendsToWebhooks('Avada Forms', $id));
 
         return $sub;
     }

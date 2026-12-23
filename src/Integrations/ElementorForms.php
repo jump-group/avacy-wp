@@ -56,6 +56,8 @@ class ElementorForms implements FormInterface {
             $proof
         );
         $sub->setFeaturesShown($features['shown']);
+        // $form_id e' gia' quello delle impostazioni (istanza o chiave vecchia): la chiave vecchia non ha mai la spunta
+        $sub->setSendToWebhooks(SendFormsToConsentSolution::sendsToWebhooks('Elementor Forms', $form_id));
 
         return $sub;
     }

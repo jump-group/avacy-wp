@@ -63,7 +63,7 @@ namespace {
     function esc_html($v) { return htmlspecialchars((string) $v, ENT_QUOTES); }
     function esc_url($v) { return (string) $v; }
     function esc_html__($text, $domain = null) { return esc_html($text); }
-    foreach (['Interfaces/Form', 'Form', 'FormSubmission', 'ConsentFeatures', 'Hosts', 'SendFormsToConsentSolution', 'Integrations/ElementorForms', 'AddAdminInterface'] as $f) {
+    foreach (['Interfaces/Form', 'Form', 'FormSubmission', 'ConsentFeatures', 'Hosts', 'SendFormsToConsentSolution', 'SaasFeatures', 'Integrations/ElementorForms', 'AddAdminInterface'] as $f) {
         require __DIR__ . '/../../src/' . $f . '.php';
     }
 }
@@ -414,6 +414,36 @@ namespace Jumpgroup\Avacy\Tests {
     A::saveForms([$fresh], wp_slash([S::identifierOptionName(T, '52_d4d4d4d') => '', CF::optionName(T, '52_d4d4d4d', 'newsletter') => 'field:old_box']));
     check('copia nuova: una scelta su casella assente non si scrive', get_option(CF::optionName(T, '52_d4d4d4d', 'newsletter')), false);
 
+    // «Collega ai webhook»: mai ereditato dalla chiave vecchia, una copia nuova parte spenta
+    $wh = function (string $id) { return S::webhooksOptionName(T, $id); };
+    $sends = function ($body) { return is_array($body) && array_key_exists('send_to_webhooks', $body); };
+    reset_all();
+    saved('d4d4d4d', 'on', 'email', ['email' => 'on']);
+    $GLOBALS['o'][$legacy] = ['52_d4d4d4d'];
+    check('webhook: istanza che eredita, nessun campo', $sends(submit(52, 'd4d4d4d')), false);
+    check('webhook: copia nuova spenta, nessun invio', submit(166, 'd4d4d4d'), null);
+    // un'altra istanza dello stesso widget collegata non accende le altre
+    saved('180_d4d4d4d', 'on', 'email', ['email' => 'on']);
+    $GLOBALS['o'][$wh('180_d4d4d4d')] = 'on';
+    check('webhook: l\'istanza collegata manda il campo', submit(180, 'd4d4d4d')['send_to_webhooks'] ?? null, 1);
+    check('webhook: l\'istanza che eredita resta senza', $sends(submit(52, 'd4d4d4d')), false);
+    saved('166_d4d4d4d', 'on', 'email', ['email' => 'on']);
+    check('webhook: la copia configurata senza spunta resta senza', $sends(submit(166, 'd4d4d4d')), false);
+    // salvataggio dell'istanza che eredita: spunta spenta, nessuna opzione nuova; accesa, solo sulla chiave d'istanza
+    $GLOBALS['writes'] = [];
+    $inherit = row(52, 'd4d4d4d');
+    A::saveForms([$inherit], wp_slash([S::enabledOptionName(T, '52_d4d4d4d') => 'on', S::identifierOptionName(T, '52_d4d4d4d') => 'email', 'avacy_form_field_elementorforms_52_d4d4d4d_email' => 'on', $wh('52_d4d4d4d') . '_editable' => 'on']));
+    check('webhook: eredita e salva senza spunta, nessuna opzione', [get_option($wh('52_d4d4d4d')), get_option($wh('d4d4d4d'))], [false, false]);
+    check('webhook: dopo il salvataggio ancora nessun campo', $sends(submit(52, 'd4d4d4d')), false);
+    reset_all();
+    saved('d4d4d4d', 'on', 'email', ['email' => 'on']);
+    $GLOBALS['o'][$legacy] = ['52_d4d4d4d'];
+    $GLOBALS['writes'] = [];
+    A::saveForms([row(52, 'd4d4d4d')], wp_slash([S::enabledOptionName(T, '52_d4d4d4d') => 'on', S::identifierOptionName(T, '52_d4d4d4d') => 'email', 'avacy_form_field_elementorforms_52_d4d4d4d_email' => 'on', $wh('52_d4d4d4d') => 'on', $wh('52_d4d4d4d') . '_editable' => 'on']));
+    check('webhook: eredita e salva con spunta, solo l\'istanza', [get_option($wh('52_d4d4d4d')), get_option($wh('d4d4d4d'))], ['on', false]);
+    check('webhook: nessuna scrittura sulla chiave vecchia', in_array($wh('d4d4d4d'), $GLOBALS['writes'], true), false);
+    check('webhook: l\'istanza ora manda il campo', submit(52, 'd4d4d4d')['send_to_webhooks'] ?? null, 1);
+    check('webhook: una copia nuova dello stesso widget no', submit(166, 'd4d4d4d'), null);
 
     // detectAllForms: solo id dalla query (niente post e meta in memoria), dati Elementor a lotti in SQL, tutte le lingue
     function formEl(string $id, string $name) : array {
